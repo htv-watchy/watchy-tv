@@ -67,10 +67,19 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Google Play's automatic protection needs minSdk 24, so the Play build starts at 24.
-// The GitHub APK (release) stays at 23 so older TVs can still sideload it.
+// Google Play build. The GitHub APK (release) keeps me.watchy.tv, minSdk 23 and plain version codes.
+// - minSdk 24: Play's automatic protection needs it.
+// - applicationId tech.fenna.watchy: the TV app ships in the same Play listing as the phone app
+//   (Android TV form factor track), so it must use the listing's package name.
+// - versionCode + PLAY_TV_VERSION_OFFSET: one package means one versionCode space shared with the
+//   phone app, so the TV codes live in their own range far above the phone's (2.0.1 -> 1000020001).
+val playTvVersionOffset = 1_000_000_000
 androidComponents {
     beforeVariants(selector().withBuildType("play")) { it.minSdk = 24 }
+    onVariants(selector().withBuildType("play")) { variant ->
+        variant.applicationId.set("tech.fenna.watchy")
+        variant.outputs.forEach { out -> out.versionCode.set(out.versionCode.map { it + playTvVersionOffset }) }
+    }
 }
 
 dependencies {

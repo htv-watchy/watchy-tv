@@ -5,7 +5,9 @@
 #   (needed once: Google Play's API can't create the app or its first release).
 #
 # This is the "play" build type: same code and key as the GitHub APK, minus the GitHub self-updater
-# and the REQUEST_INSTALL_PACKAGES permission (Play policy), and offered to TVs only.
+# and the REQUEST_INSTALL_PACKAGES permission (Play policy), and offered to TVs only. It ships in the
+# phone app's Play listing (package tech.fenna.watchy, Android TV form factor tracks) with version
+# codes offset by 1,000,000,000 so they never collide with the phone app's.
 # The GitHub release (APK + Tizen .wgt) is tv.yml. Setup steps: docs/releasing.md.
 #
 # Repository secrets:
@@ -21,10 +23,9 @@ on:
         required: true
         default: "2.0.0"
       track:
-        description: "Play track"
-        type: choice
-        options: [internal, alpha, beta, production]
-        default: internal
+        description: "Play track. The TV app uses the Android TV form factor tracks of tech.fenna.watchy (tv:internal, tv:production, ...); the run lists them."
+        required: true
+        default: "tv:internal"
       status:
         description: "Release status. Use draft while the app has never been published on any track."
         type: choice
@@ -117,12 +118,17 @@ jobs:
           fi
           echo "$SA" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("type")=="service_account" and d.get("client_email"); print("service account:", d["client_email"])' \
             || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not a service account JSON key (paste the raw file, not base64)."; exit 1; }
+      - name: List Play tracks
+        if: inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python3 .github/scripts/play_tracks.py tech.fenna.watchy "${{ inputs.track }}"
       - name: Upload to Google Play (${{ inputs.track }})
         if: inputs.upload
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: me.watchy.tv
+          packageName: tech.fenna.watchy
           releaseFiles: dist/*.aab
           releaseName: ${{ inputs.version }}
           track: ${{ inputs.track }}

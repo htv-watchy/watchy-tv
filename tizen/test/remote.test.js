@@ -38,14 +38,33 @@ function makeAudio(vol) {
   return a;
 }
 
-// Fresh app instance. opts.ls: localStorage, opts.audio: fake tvaudiocontrol (or none).
+// Fake webapis.avplay: records calls; prepareAsync succeeds at once.
+function makeAvplay() {
+  var p = { calls: [], state: "NONE" };
+  function rec(name, f) { p[name] = function () { p.calls.push(name); if (f) return f.apply(null, arguments); }; }
+  rec("open", function () { p.state = "IDLE"; }); rec("setDisplayRect"); rec("setListener");
+  rec("prepareAsync", function (ok) { p.state = "READY"; ok(); });
+  rec("play", function () { p.state = "PLAYING"; }); rec("pause", function () { p.state = "PAUSED"; });
+  rec("stop", function () { p.state = "IDLE"; }); rec("close", function () { p.state = "NONE"; });
+  p.getState = function () { return p.state; };
+  return p;
+}
+
+// Fresh app instance. opts.ls: localStorage, opts.audio: fake tvaudiocontrol (or none),
+// opts.playlist: answer the playlist XHR with this text (the guide stays pending), opts.avplay.
 function boot(opts) {
-  var ls = {}, timers = [], reg = {}, built = false, sockets = [];
+  var ls = {}, timers = [], reg = {}, built = false, sockets = [], intervals = [];
   for (var k in (opts.ls || {})) ls[k] = opts.ls[k];
   function XHR() { this.readyState = 0; this.status = 0; this.responseText = ""; this.headers = {}; }
   XHR.prototype.open = function (m, u) { this.m = m; this.u = u; };
   XHR.prototype.setRequestHeader = function (k, v) { this.headers[k] = v; };
-  XHR.prototype.send = function () {};   // HTTP stays pending: these tests only drive the relay socket
+  // HTTP stays pending, except the playlist when opts.playlist is set (answered at once).
+  XHR.prototype.send = function () {
+    if (opts.playlist != null && /\/playlist\.m3u(\?|$)/.test(this.u)) {
+      this.readyState = 4; this.status = 200; this.responseText = opts.playlist;
+      if (this.onreadystatechange) this.onreadystatechange();
+    }
+  };
   function WS(url) { this.url = url; this.readyState = 0; this.sent = []; this.closed = false; sockets.push(this); }
   WS.prototype.send = function (s) { this.sent.push(JSON.parse(s)); };
   WS.prototype.close = function () { this.closed = true; this.readyState = 3; };
@@ -67,6 +86,7 @@ function boot(opts) {
     innerWidth: 1920, innerHeight: 1080, WebSocket: WS
   };
   if (opts.audio) win.tizen = { tvaudiocontrol: opts.audio };
+  if (opts.avplay) win.webapis = { avplay: opts.avplay };
   var ctx = {
     window: win, document: document, navigator: { userAgent: "Tizen 5.0" },
     localStorage: {
@@ -75,24 +95,27 @@ function boot(opts) {
     },
     XMLHttpRequest: XHR, console: { log: function () {} },
     setTimeout: function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; },
-    clearTimeout: function (id) { if (timers[id - 1]) timers[id - 1].off = true; }, setInterval: function () { return 0; }, clearInterval: function () {},
+    clearTimeout: function (id) { if (timers[id - 1]) timers[id - 1].off = true; }, setInterval: function (f, ms) { intervals.push({ f: f, ms: ms }); return intervals.length; },
+    clearInterval: function (id) { if (intervals[id - 1]) intervals[id - 1].off = true; },
     Date: Date, JSON: JSON, Math: Math, parseFloat: parseFloat, isNaN: isNaN
   };
   if (opts.audio) ctx.tizen = win.tizen;
+  if (opts.avplay) ctx.webapis = win.webapis;
   win.window = win;
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx, { filename: "app.js" });
   // The splash holds launch(); fire its timers once (the 3 s go(true) enters the app), then drop them.
   timers.splice(0).forEach(function (x) { if (!x.off) x.f(); });
   timers.length = 0;
-  return { T: win.WatchyTest, ls: ls, timers: timers, sockets: sockets, reg: reg };
+  return { T: win.WatchyTest, ls: ls, timers: timers, intervals: intervals, sockets: sockets, reg: reg };
 }
 
 var SAVED = { "watchy.token": "tok1", "watchy.base": "https://b.example/", "watchy.secret": "oldsec", "watchy.user": "al" };
 
 // Booted in app mode with an open, joined (ready) socket; frames before the command are cleared.
 function ready(opts) {
-  var app = boot({ ls: SAVED, audio: opts && opts.audio });
+  opts = opts || {};
+  var app = boot({ ls: opts.ls || SAVED, audio: opts.audio, playlist: opts.playlist, avplay: opts.avplay });
   var ws = app.sockets[0];
   ws.open();
   ws.recv({ type: "ready", device_id: "tv1" });
@@ -112,6 +135,29 @@ function ack(app, msg) {
   assert.strictEqual(s[0].msg.id, msg.id);
   return s[0].msg;
 }
+function publishes(app) {
+  return app.ws.sent.filter(function (f) { return f.type === "publish"; }).map(function (f) { return f.msg; });
+}
+// Fires the pending coalesce timers (<= 250 ms) once.
+function fire250(app) {
+  app.timers.filter(function (x) { return !x.off && x.ms > 0 && x.ms <= 250; }).forEach(function (x) { x.off = true; x.f(); });
+}
+function beat(app) {
+  var b = app.intervals.filter(function (x) { return !x.off && x.ms === 15000; });
+  assert.strictEqual(b.length, 1, "one 15 s heartbeat");
+  b[0].f();
+}
+var PLAYLIST = fs.readFileSync(path.join(__dirname, "..", "..", "tests", "fixtures", "playlist.m3u"), "utf8");
+var CH = "htv-8f10348a47", CH2 = "htv-39b7291724";
+var PLAY_LS = { "watchy.token": "tok1", "watchy.base": "https://tv.zuxi.me", "watchy.secret": "TESTSECRET", "watchy.user": "al" };
+// Ready, with the fixture playlist loaded and a fake avplay; optionally already playing CH.
+function playing(open) {
+  var av = makeAvplay(), app = ready({ ls: PLAY_LS, playlist: PLAYLIST, avplay: av });
+  app.av = av;
+  if (open) { ack(app, { type: "open", id: "o0", channel: CH }); fire250(app); app.ws.sent.length = 0; av.calls.length = 0; }
+  return app;
+}
+
 function retryMs(app) {
   var t = app.timers.filter(function (x) { return !x.off && x.ms >= 500; });
   return t.length ? t[t.length - 1].ms : 0;
@@ -246,4 +292,72 @@ test("toast: #toast gets class on after the first controller message", function 
   cmd(app, { type: "get_state", id: "g1" });
   assert.ok(app.reg.toast, "toast element exists");
   assert.ok(/(^| )on( |$)/.test(app.reg.toast.className), "class on: " + app.reg.toast.className);
+});
+
+test("open: known channel acks ok, starts the player, next state is the player on that channel", function () {
+  var app = playing(false);
+  assert.deepStrictEqual(ack(app, { type: "open", id: "o1", channel: CH }), { type: "ack", id: "o1", ok: true });
+  assert.ok(app.av.calls.indexOf("open") >= 0, "avplay.open called");
+  assert.ok(app.av.calls.indexOf("play") >= 0, "avplay.play called");
+  fire250(app);
+  var p = publishes(app);
+  assert.strictEqual(p.length, 1);
+  var s = p[0];
+  assert.strictEqual(s.screen, "player");
+  assert.strictEqual(s.channel, CH);
+  assert.strictEqual(s.title, "CAR @ EDM");
+  assert.ok(typeof s.feed === "string" && s.feed.length > 0, "feed: " + s.feed);
+  assert.strictEqual(s.playing, true);
+});
+
+test("pause/play: avplay pause then play, acks ok, state playing false then true", function () {
+  var app = playing(true);
+  assert.deepStrictEqual(ack(app, { type: "pause", id: "p1" }), { type: "ack", id: "p1", ok: true });
+  assert.deepStrictEqual(app.av.calls, ["pause"]);
+  fire250(app);
+  var p = publishes(app);
+  assert.strictEqual(p.length, 1);
+  assert.strictEqual(p[0].playing, false);
+  assert.strictEqual(p[0].screen, "player");
+  app.ws.sent.length = 0; app.av.calls.length = 0;
+  assert.deepStrictEqual(ack(app, { type: "play", id: "p2" }), { type: "ack", id: "p2", ok: true });
+  assert.deepStrictEqual(app.av.calls, ["play"]);
+  fire250(app);
+  assert.strictEqual(publishes(app)[0].playing, true);
+});
+
+test("stop: while playing acks ok and the next state is home", function () {
+  var app = playing(true);
+  assert.deepStrictEqual(ack(app, { type: "stop", id: "s1" }), { type: "ack", id: "s1", ok: true });
+  fire250(app);
+  var p = publishes(app);
+  assert.strictEqual(p.length, 1);
+  assert.strictEqual(p[0].screen, "home");
+  assert.strictEqual(p[0].playing, false);
+  assert.strictEqual(p[0].channel, null);
+});
+
+test("coalesce: two quick changes after ready publish one state when the 250 ms timer fires", function () {
+  var app = playing(false);
+  ack(app, { type: "open", id: "c1", channel: CH });
+  app.ws.sent.length = 0;
+  ack(app, { type: "open", id: "c2", channel: CH2 });
+  assert.strictEqual(publishes(app).length, 0, "nothing before the timer");
+  fire250(app);
+  var p = publishes(app);
+  assert.strictEqual(p.length, 1, "one publish");
+  assert.strictEqual(p[0].channel, CH2);
+});
+
+test("heartbeat: the 15 s interval publishes while playing and nothing when idle", function () {
+  var idle = playing(false);
+  beat(idle);
+  fire250(idle);
+  assert.strictEqual(publishes(idle).length, 0, "idle: no publish");
+  var app = playing(true);
+  beat(app);
+  var p = publishes(app);
+  assert.strictEqual(p.length, 1, "playing: one forced publish");
+  assert.strictEqual(p[0].screen, "player");
+  assert.strictEqual(p[0].channel, CH);
 });

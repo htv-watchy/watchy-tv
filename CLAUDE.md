@@ -67,7 +67,6 @@ Two tasks at once only if neither depends on the other and their subtask file li
 ## Git and PRs
 - Never force-push, rewrite published history, or push to `main`.
 - A PR opens only after final-reviewer returns `READY`; use its title and body unchanged. Anything committed after it ran → run it again.
-- `main` has no commits yet: the first task's PR needs a base. Ask the user to push an initial commit to `origin/main` before the first PR.
 
 ## Stop and ask the user
 Any `PRODUCT DECISION`, `DECISION NEEDED`, `VETO`, a `HIGH` finding you cannot route, an integration plan to approve, a new dependency, `FOLLOW-UP` work for a sibling repo, or a task escalated twice.

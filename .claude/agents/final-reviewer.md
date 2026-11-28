@@ -14,7 +14,7 @@ Repo `watchy-tv`: two TV apps that render the same product. `android/` is Kotlin
 
 Android: JUnit4 JVM tests and Paparazzi screenshots in `android/app/src/test/java/me/watchy/tv/`; run Gradle from `android/`. Tizen: no tests yet; the planned shape is `tizen/test/*.test.mjs` with `node:test` loading `js/app.js` in `node:vm` and calling `window.WatchyTest`. Fixtures `tests/fixtures/` (secret `TESTSECRET`). Commands: `.claude/LAYERS.md` → QA. QA plans live in `.qa/` (gitignored).
 
-Integration evidence: `cd android && ./gradlew compileDebugKotlin lintDebug testDebugUnitTest`, plus the tizen-es5 check from `.claude/LAYERS.md` when `tizen/` changed. Until `main` has a first commit on origin, compare against the local base branch, or say the base does not exist yet.
+Integration evidence: `cd android && ./gradlew compileDebugKotlin lintDebug testDebugUnitTest`, plus the tizen-es5 check from `.claude/LAYERS.md` when `tizen/` changed.
 
 ## Inputs (from the brief)
 - The task: goal, acceptance criteria, base branch.

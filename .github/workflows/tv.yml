@@ -51,6 +51,25 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # versionCode is X*10000+Y*100+Z and Android refuses to install a lower code over a higher one
+      # (and Updater only offers newer versions). So a release must be newer than every build already
+      # installed: the latest release here, and v2.0.5 (code 20005), the last release of the retired
+      # mfan88/watchy repo that TVs may still have installed.
+      - name: Version is newer than every released build
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLOOR: "2.0.5"
+        run: |
+          code() { IFS=.- read -r a b c _ <<< "${1#v}"; echo $(( ${a:-0} * 10000 + ${b:-0} * 100 + ${c:-0} )); }
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || echo 0.0.0)"
+          for prev in "$FLOOR" "$latest"; do
+            if [ "$(code "$VERSION")" -le "$(code "$prev")" ]; then
+              echo "::error::Version $VERSION (code $(code "$VERSION")) is not newer than $prev (code $(code "$prev")). TVs with $prev installed would refuse it and never self-update. Use a higher version."
+              exit 1
+            fi
+          done
+          echo "Version $VERSION (code $(code "$VERSION")) is newer than $FLOOR and the latest release $latest"
       - name: Signing key
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

@@ -5,7 +5,7 @@ The Watchy TV apps. Part of [Watchy](https://github.com/htv-watchy/watchy).
 - [android/](android/README.md): Android TV / Google TV (Kotlin, AppCompat Views built in code)
 - [tizen/](tizen/README.md): Samsung smart TVs (Tizen web app)
 
-Releases: Actions tab, then **TV apps**, then Run workflow (`.github/workflows/tv.yml`). Google Play: **Google Play (Android TV)** (`play.yml`). Setup and secrets: [docs/releasing.md](docs/releasing.md).
+Releases: Actions tab, then **TV apps**, then Run workflow (`.github/workflows/tv.yml`). Android TV is sideload-only (not on Google Play). Setup and secrets: [docs/releasing.md](docs/releasing.md).
 Installed apps update themselves from this repo's latest release.
 
 `public/` is the shared team, provider and matchup art (also in watchy-web and watchy-app).

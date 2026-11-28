@@ -30,8 +30,7 @@ Options: `-PauthOrigin=` (sign-in v2, default `https://key.zuxi.me`), `-PauthUrl
 default `https://key.zuxi.me/auth/key`), `-PupdateRepo=` (default
 `htv-watchy/watchy-tv`). For updates to install over an existing install, every release must be
 signed with the same key: CI uses `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` /
-`ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`. `./gradlew bundlePlay` builds the Google Play .aab
-(no self-updater); see `../docs/releasing.md`.
+`ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` (see `../docs/releasing.md`).
 Local builds use the debug key.
 
 ## Install on the Mi Box over adb

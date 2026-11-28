@@ -55,10 +55,32 @@ jobs:
       - name: Signing key
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            # Say exactly which signing secret is wrong instead of Gradle's generic "keystore password was incorrect".
+            f="$RUNNER_TEMP/release.jks"; alias="${ANDROID_KEY_ALIAS:-watchy}"
+            if ! out="$(keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD 2>&1)"; then
+              trimmed="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+              if [ "$trimmed" != "$ANDROID_KEYSTORE_PASSWORD" ] && SP="$trimmed" keytool -list -keystore "$f" -storepass:env SP >/dev/null 2>&1; then
+                echo "::error::ANDROID_KEYSTORE_PASSWORD has extra spaces or a newline. Re-enter it without them."
+              elif ! printf '%s' "$out" | grep -qi "password"; then
+                echo "::error::ANDROID_KEYSTORE_BASE64 does not decode to a keystore (re-encode it with: base64 -i release.jks | pbcopy)"
+              else
+                echo "::error::ANDROID_KEYSTORE_PASSWORD does not open the keystore in ANDROID_KEYSTORE_BASE64."
+              fi
+              exit 1
+            fi
+            if ! keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$alias" >/dev/null 2>&1; then
+              echo "::error::ANDROID_KEY_ALIAS \"$alias\" is not in the keystore. Aliases in it:"
+              keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD | grep -iE "PrivateKeyEntry" | cut -d, -f1 || true
+              exit 1
+            fi
+            echo "Keystore, password and alias \"$alias\" OK"
+            keytool -list -v -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$alias" | grep -E "SHA256:" | sed 's/^/  certificate /' || true
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "::error::ANDROID_KEYSTORE_BASE64 is not set. A release must be signed with the fixed key or installed apps can't update."
             exit 1

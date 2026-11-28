@@ -956,6 +956,7 @@
     }
     show($("clock"), t !== "home");
     if (t === "settings") renderSettings();
+    rcChanged();
   }
   function openRail() {
     if (mode !== "app" || railOpen || dlg || pickerOpen) return;
@@ -1149,6 +1150,7 @@
 
   function showSignin() {
     mode = "signin";
+    rcStop();
     railOpen = false; pickerOpen = false; dlg = null;
     rmClass($("rail"), "open");
     show($("rail-scrim"), false); show($("picker"), false); show($("dialog"), false);
@@ -1203,7 +1205,7 @@
   };
 
   // ---------- player ----------
-  var queue = [], qi = 0, osdTimer = null, av = null, video = null, playing = false;
+  var queue = [], qi = 0, osdTimer = null, av = null, video = null, playing = false, paused = false, buffering = false;
   try { av = window.webapis && webapis.avplay; } catch (e) { av = null; }
 
   function play(c) {
@@ -1216,6 +1218,13 @@
     document.body.className = "playing";
     $("player").className = "";
     tune();
+    rcChanged();
+  }
+
+  // The player spinner; `buffering` mirrors it for the remote-control state.
+  function spin(on) {
+    $("spinner").style.display = on ? "" : "none";
+    if (buffering !== on) { buffering = on; rcChanged(); }
   }
 
   // Auto-recovery: the server's HLS muxer restarts when an upstream mirror hiccups
@@ -1275,7 +1284,7 @@
     // auth problem. Two quick retries first, since a muxer restart also 404s briefly.
     if (!autoFmt && fmt === "ts" && code === 404 && !started && attempt >= 2) {
       clearTimeout(retryTimer); retryTimer = null;
-      $("spinner").style.display = "none";
+      spin(false);
       osd("This channel isn't available in MPEG-TS", "Try Auto or fMP4 in Settings → Stream format  ·  press OK to retry", true);
       return;
     }
@@ -1284,7 +1293,7 @@
 
   // 401/403 on the stream: refresh the session (v1: sign in again), once per stable session.
   function reauth(c, myGen, reason) {
-    if (authTried) { $("spinner").style.display = "none"; osd(c.game, "Stream unavailable · press OK to retry", true); return; }
+    if (authTried) { spin(false); osd(c.game, "Stream unavailable · press OK to retry", true); return; }
     authTried = true;
     refreshSession(function (err, auth) {
       if (auth) { stop(); signOutLocal(); showSignin(); return; }
@@ -1298,14 +1307,14 @@
     var now = Date.now();
     if (attempt === 0) retryStart = now;
     if (now - retryStart > RETRY_WINDOW) {
-      $("spinner").style.display = "none";
+      spin(false);
       osd(c.game, "Stream unavailable · press OK to retry", true);
       return;
     }
     var wait = BACKOFF[Math.min(attempt, BACKOFF.length - 1)];
     attempt++;
     try { console.log("watchy: auto-retry #" + attempt + " in " + wait + "ms (" + reason + ")"); } catch (e) {}
-    $("spinner").style.display = "";
+    spin(true);
     clearTimeout(retryTimer);
     retryTimer = setTimeout(function () { retryTimer = null; if (myGen === gen && playing) open(c, true); }, wait);
   }
@@ -1322,24 +1331,25 @@
   function open(c, retry) {
     var myGen = ++gen, url = urlOf(c);
     if (!retry) started = false;
+    paused = false;
     if (!retry) {
     osd(c.game, feedLine(c), false);
     }
-    $("spinner").style.display = "";
+    spin(true);
     if (av) {
       try { av.stop(); av.close(); } catch (e) {}
       try {
         av.open(url);
         av.setDisplayRect(0, 0, 1920, 1080);
         av.setListener({
-          onbufferingstart: function () { $("spinner").style.display = ""; },
-          onbufferingcomplete: function () { if (!retryTimer) $("spinner").style.display = "none"; },
+          onbufferingstart: function () { spin(true); },
+          onbufferingcomplete: function () { if (!retryTimer) spin(false); },
           onstreamcompleted: function () { failed(c, myGen, "source ended"); },
           onerror: function (e) { failed(c, myGen, "error " + e); }
         });
         av.prepareAsync(function () {
             if (myGen !== gen) return;
-            $("spinner").style.display = "none"; av.play();
+            spin(false); av.play(); rcChanged();
             if (!started) {
               started = true; startedAt = Date.now();
               if (autoFmt) working[channelKey(c.url)] = fmt;
@@ -1354,13 +1364,13 @@
       // Desktop browser preview only (Safari plays HLS natively).
       if (!video) { video = el("video"); video.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000"; video.autoplay = true; $("player").insertBefore(video, $("player").firstChild); }
       video.src = url;
-      video.oncanplay = function () { $("spinner").style.display = "none"; };
+      video.oncanplay = function () { spin(false); };
     }
   }
 
   function stop() {
     var was = playing;
-    playing = false;
+    playing = false; paused = false; buffering = false;
     gen++; resetRetries();
     if (av) { try { av.stop(); av.close(); } catch (e) {} }
     if (video) { video.removeAttribute("src"); try { video.load(); } catch (e) {} }
@@ -1368,6 +1378,7 @@
     document.body.className = "";
     clearTimeout(osdTimer);
     if (was) setTimeout(offerUpdate, 0);
+    rcChanged();
   }
 
   function osd(title, sub, sticky) {
@@ -1378,12 +1389,219 @@
     if (!sticky) osdTimer = setTimeout(function () { $("osd").className = "off"; }, 4000);
   }
 
+  // Pause or resume (TV remote and phone remote alike). Throws if the player refuses.
+  function setPaused(on) {
+    if (av) { if (on) av.pause(); else av.play(); }
+    else if (video) { if (on) video.pause(); else video.play(); }
+    paused = on;
+    if (on) osd($("osd-title").textContent, "Paused", true);
+    else $("osd").className = "off";
+    rcChanged();
+  }
+
   function togglePause() {
-    if (!av) return;
+    if (!playing) return;
     try {
-      if (av.getState() === "PLAYING") { av.pause(); osd($("osd-title").textContent, "Paused", true); }
-      else { av.play(); $("osd").className = "off"; }
+      var st = av ? av.getState() : (video && !video.paused ? "PLAYING" : "PAUSED");
+      setPaused(st === "PLAYING");
     } catch (e) {}
+  }
+
+  // ---------- remote control: receiver over the relay ----------
+  // The phone app sends commands through the relay (ORIGIN/api/remote/ws); this TV joins as
+  // "receiver", acks each command and publishes its state. Never log the token.
+  var RELAY_URL = CFG.relay || ORIGIN.replace(/^http/, "ws") + "/api/remote/ws";
+  var RC_BACKOFF = [1, 2, 5, 10, 30, 60];
+  var rc = { gen: 0, ws: null, ready: false, id: null, retry: 0, timer: null, pubT: null, beat: null,
+    sig: "", toasted: false, volTried: false, toastT: null };
+
+  function rcStart() {
+    if (!window.WebSocket || mode !== "app" || !token() || rc.ws) return;
+    clearTimeout(rc.timer); rc.timer = null;
+    rc.retry = 0;
+    if (!rc.volTried) {
+      rc.volTried = true;
+      try { window.tizen.tvaudiocontrol.setVolumeChangeListener(function () { rcChanged(); }); } catch (e) {}
+    }
+    rcConnect();
+  }
+
+  function rcStop() {
+    rc.gen++;
+    clearTimeout(rc.timer); clearTimeout(rc.pubT); clearInterval(rc.beat);
+    rc.timer = rc.pubT = rc.beat = null;
+    rc.ready = false; rc.sig = "";
+    var w = rc.ws;
+    rc.ws = null;
+    if (w) { try { w.onopen = w.onmessage = w.onclose = w.onerror = null; w.close(); } catch (e) {} }
+  }
+
+  function rcConnect() {
+    var g = ++rc.gen, w;
+    try { w = new window.WebSocket(RELAY_URL); } catch (e) { rc.ws = null; rcRetry(null); return; }
+    rc.ws = w; rc.ready = false;
+    w.onopen = function () {
+      if (g !== rc.gen) return;
+      rcSend({ type: "join", token: token(), role: "receiver", name: deviceInfo().name });
+    };
+    w.onmessage = function (ev) {
+      if (g !== rc.gen) return;
+      var f = null;
+      try { f = JSON.parse(ev.data); } catch (e) { return; }
+      rcHandle(f);
+    };
+    w.onclose = function (ev) { if (g === rc.gen) rcClosed(ev && ev.code); };
+  }
+
+  function rcClosed(code) {
+    rc.ws = null; rc.ready = false; rc.sig = "";
+    clearInterval(rc.beat); rc.beat = null;
+    dbg("relay closed " + code);
+    if (code === 4401) {   // token rejected: same as a 401
+      if (mode === "app") { rcStop(); stop(); signOutLocal(); showSignin(); }
+      return;
+    }
+    if (code === 4409) return;   // replaced by another socket of this device: wait for the next rcStart
+    rcRetry(code === 4429 ? 60000 : null);
+  }
+
+  // Reconnect after ms, or after the next backoff step (1, 2, 5, 10, 30, 60 s, +-20 % jitter).
+  function rcRetry(ms) {
+    if (mode !== "app" || document.hidden) return;
+    if (ms == null) {
+      ms = RC_BACKOFF[Math.min(rc.retry, RC_BACKOFF.length - 1)] * 1000;
+      ms = Math.round(ms * (0.8 + Math.random() * 0.4));
+      rc.retry++;
+    }
+    var g = rc.gen;
+    clearTimeout(rc.timer);
+    rc.timer = setTimeout(function () {
+      rc.timer = null;
+      if (g === rc.gen && !rc.ws && mode === "app" && !document.hidden && token()) rcConnect();
+    }, ms);
+  }
+
+  function rcSend(o) {
+    var w = rc.ws;
+    if (!w || w.readyState !== 1) return false;
+    try { w.send(JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+
+  function rcAudio() { try { return (window.tizen && window.tizen.tvaudiocontrol) || null; } catch (e) { return null; } }
+
+  function rcState() {
+    var screen = mode === "signin" ? "signin" : playing ? "player" : tab === "guide" ? "guide" : "home";
+    var c = screen === "player" ? queue[qi] : null, a = rcAudio(), vol = null, muted = null, can = false;
+    if (a) {
+      try { vol = a.getVolume(); can = true; } catch (e) { vol = null; }
+      try { muted = !!a.isMute(); } catch (e) { muted = null; }
+      if (typeof vol !== "number") vol = null;
+    }
+    return { type: "state", screen: screen, playing: playing && !paused, buffering: playing && buffering,
+      channel: c ? c.id : null, title: c ? c.game : null, feed: c ? feedLine(c) : null,
+      volume: vol, muted: muted, can_volume: can, at: Date.now() };
+  }
+
+  function rcPublish(force) {
+    if (!rc.ready) return;
+    var s = rcState(), at = s.at;
+    s.at = 0;
+    var sig = JSON.stringify(s);
+    s.at = at;
+    if (!force && sig === rc.sig) return;
+    if (rcSend({ type: "publish", msg: s })) rc.sig = sig;
+  }
+
+  // Coalesced: at most one state frame per 250 ms (the relay allows 20 frames/s).
+  function rcChanged() {
+    if (!rc || !rc.ready || rc.pubT) return;
+    rc.pubT = setTimeout(function () { rc.pubT = null; rcPublish(false); }, 250);
+  }
+
+  function rcToast() {
+    if (rc.toasted) return;
+    rc.toasted = true;
+    var t = $("toast");
+    if (!t) { t = el("div"); t.id = "toast"; document.body.appendChild(t); }
+    t.innerHTML = "";
+    t.appendChild(el("div", "toast-t", "Remote connected"));
+    t.appendChild(el("div", "toast-s", "A Watchy device on your account is controlling this TV"));
+    addClass(t, "on");
+    clearTimeout(rc.toastT);
+    rc.toastT = setTimeout(function () { rmClass(t, "on"); }, 4000);
+  }
+
+  // One parsed relay frame.
+  function rcHandle(f) {
+    if (!f || typeof f !== "object") return;
+    if (f.type === "ready") {
+      rc.id = f.device_id || null; rc.retry = 0; rc.ready = true; rc.sig = "";
+      clearInterval(rc.beat);
+      rc.beat = setInterval(function () { if (playing) rcPublish(true); }, 15000);
+      rcPublish(true);
+      return;
+    }
+    if (f.type === "error") { dbg("relay error " + (f.code || f.error || "")); return; }
+    if (f.type !== "msg" || !f.msg || typeof f.msg !== "object") return;
+    var m = f.msg, from = f.from;
+    rcToast();
+    if (typeof m.id !== "string") { if (m.type === "get_state") rcPublish(true); return; }
+    var err = null;
+    try { err = rcCommand(m); } catch (e) { err = "failed"; }
+    var ack = { type: "ack", id: m.id, ok: !err };
+    if (err) ack.error = err;
+    rcSend({ type: "send", to: from, msg: ack });
+    if (m.type === "get_state") rcPublish(true); else rcChanged();
+  }
+
+  function rcClamp(n) { return Math.max(0, Math.min(100, Math.round(n))); }
+  function rcNum(n) { return typeof n === "number" && isFinite(n); }
+
+  // Runs one command; returns null (ok) or an error code.
+  function rcCommand(m) {
+    var t = m.type, a, i;
+    if (t === "get_state") return null;
+    if (t === "open") {
+      if (mode !== "app" || !signedIn()) return "signed_out";
+      var c = null;
+      for (i = 0; i < channels.length; i++) if (channels[i].id === m.channel) { c = channels[i]; break; }
+      if (!c) return "unknown_channel";
+      if (dlg) closeDialog();
+      if (pickerOpen) closePicker();
+      if (railOpen) closeRail(false);
+      play(c);
+      return null;
+    }
+    if (t === "play" || t === "pause") {
+      if (!playing) return "not_playing";
+      setPaused(t === "pause");
+      return null;
+    }
+    if (t === "stop") {
+      if (playing) stop();
+      if (mode === "app" && !dlg) {
+        if (pickerOpen) closePicker();
+        if (railOpen) closeRail(false);
+        showTab("home"); homeDefault();
+      }
+      return null;
+    }
+    if (t === "volume" || t === "volume_step" || t === "mute") {
+      if (t === "volume" && !rcNum(m.level)) return "failed";
+      if (t === "volume_step" && (!rcNum(m.delta) || m.delta < -10 || m.delta > 10)) return "failed";
+      if (t === "mute" && typeof m.on !== "boolean") return "failed";
+      a = rcAudio();
+      if (!a) return "unsupported";
+      try {
+        if (t === "mute") a.setMute(m.on);
+        else a.setVolume(rcClamp(t === "volume" ? m.level : a.getVolume() + m.delta));
+      } catch (e) {
+        if (e && (e.name === "SecurityError" || e.name === "NotSupportedError")) return "unsupported";
+        return "failed";
+      }
+      return null;
+    }
+    return "unsupported";
   }
 
   // ---------- keys ----------
@@ -1432,7 +1650,9 @@
     if (document.hidden) {
       if (playing) stop();
       if (mode === "signin") siStop();
+      rcStop();
     } else if (mode === "signin" && !passView) siResume();
+    else if (mode === "app") rcStart();
   });
 
   // ---------- vendored: QR Code Generator for JavaScript, Kazuhiko Arase (MIT) ----------
@@ -3753,6 +3973,8 @@ var qrcode = function() {
     blurAll();
     start();
     offerUpdate();
+    rcStart();
+    rcChanged();
   }
 
   // Splash (static DOM in index.html, fresh installs only): fade in 300 ms, hold at least
@@ -3785,6 +4007,7 @@ var qrcode = function() {
   window.WatchyTest = { parseM3U: parseM3U, parseXmltv: parseXmltv, buildGames: buildGames,
     streamUrl: streamUrl, channelKey: channelKey, preferredFormat: preferredFormat,
     refreshSession: refreshSession, loginPassword: loginPassword, doSignOut: doSignOut, get: get,
-    startCode: startCode, signedIn: signedIn, token: token };
+    startCode: startCode, signedIn: signedIn, token: token,
+    remote: { start: rcStart, stop: rcStop, state: rcState, handle: rcHandle } };
   launch();
 })();

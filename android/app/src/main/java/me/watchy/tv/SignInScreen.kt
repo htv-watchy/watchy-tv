@@ -52,10 +52,11 @@ class SignInScreen(ctx: Context) : FrameLayout(ctx) {
         addView(scan, lp().apply { topMargin = ctx.px(32) })
         addView(opens, lp().apply { topMargin = ctx.px(8) })
     }
+    // Centred in its half of the panel, both ways, like the QR column.
     private val rightCol = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(goTo)
+        gravity = Gravity.CENTER
+        addView(goTo, lp())
         addView(uri, lp().apply { topMargin = ctx.px(8) })
         addView(enter, lp().apply { topMargin = ctx.px(8) })
         addView(code, lp().apply { topMargin = ctx.px(24) })

@@ -6,14 +6,14 @@ Figma file: Watchy TV `g74EMUh3kNgtF0ZIgDID7J`, page `Components`.
 
 Section `Components` ([https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-2](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-2)) holds the component sets (frame `Component sets (source)`, [https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-3](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-3)) and a labelled state showcase on a `bg` backdrop ([https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-140](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-140)). Layout, size and type are today's (`tizen/css/style.css`); only color, focus and brand change. All fills and strokes are bound to `Color` roles; focus ring width and gap are bound to `Focus` variables.
 
-- [TV/Game tile](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-25): Rest, Focused. Home tile 704×396; focus = 6 px `focus` ring, 6 px gap, 1.04 zoom.
+- [TV/Game tile](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-25): Rest, Focused. Home tile 704×396; focus = 6 px `focus` ring, 6 px gap, 1.04 zoom. The component description says the Focused variant is pre-scaled and the ring is an overlay, not a border (also on TV/Sign-in field and the Focused variants 7:17, 8:97, 8:103).
 - [TV/Top tab](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-14): Rest, Selected, Focused, Selected+Focused. Top bar navigation pill.
 - [TV/Feed chip](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-41): Rest, Selected, Focused, Selected+Focused. Home feed/commentary picker (no zoom). Avatar is a true 72×72 circle in every variant; the chip hugs its content (about 32 px wider than before).
 - [TV/Guide cell](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-51): Rest, Now, Focused. Programme cell in the EPG.
 - [TV/Settings option](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-62): Rest, Selected, Focused, Selected+Focused. Settings choice pill.
 - [TV/Primary button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-67): Rest, Focused. Sign-in and dialog action, 640×100.
 - [TV/Sign-in field](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-104): Rest, Focused, Error, Error+Focused. Username/key input, 640×96.
-- [TV/Error message](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-105): single component. Sign-in error line with icon.
+- [TV/Error message](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-105): single component. Sign-in error line with icon; default text "Wrong username or password".
 - [TV/Badge](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-8): Live, Soon. Status badge on tiles and OSD.
 - [TV/OSD panel](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-111): single component. Player info panel on `scrim`.
 - [TV/Guide now-line](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-110): single component. 3 px current-time line.
@@ -36,8 +36,9 @@ Section `Brand` ([6:2](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watch
 
 Section `ice-tv` on page `Screens` ([11:98](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-98)), 1920×1080 frames left to right in this order (the three new Sign-in frames first, then the two password frames, then the rest). Layout, type and positions are today's (`tizen/css/style.css`); only color, focus and brand changed. Each frame has exactly one focused element.
 
-- [ice-tv/Sign-in/code](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-428): default sign-in screen. QR tile (370, `text` light tile, `bg` modules, 4-module quiet zone, radius 12; encodes `https://watchy.zuxi.me/link?code=K7Q4MX`) and the short code side by side on one `surface` panel. Left: "Scan with your phone's camera" + "Opens the Watchy app or watchy.zuxi.me". Right: "Or go to" + `watchy.zuxi.me/link` (DM Sans 40, `accent`), "and enter this code", code `K7Q-4MX` (DM Sans SemiBold 112, `text`, in a `surface-hi` box), "Waiting for approval…" with a progress dot, "Code expires in 9:41" (`text-faint`). Focused: TV/Secondary button "Use username and password" (the only focusable element). Room to its right (x=768) for a "Get a new code" secondary button at Rest.
-- [ice-tv/Sign-in/code-expired](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-451): same layout, QR at 25% opacity, captions and code `text-faint`, "This code has expired" (`text`) + "Get a new code to keep signing in." (`text-dim`); expiry is not an error, so no `error` color. TV/Primary button "Get a new code" Focused; TV/Secondary button "Use username and password" at Rest.
+- [ice-tv/Sign-in/code](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-428): default sign-in screen. QR tile (440, `text` light tile, `bg` modules, 4-module quiet zone, radius 12; encodes `https://watchy.zuxi.me/link?code=K7Q4MX`) and the short code side by side on one `surface` panel (1728x600). Left: "Scan with your phone's camera" + "Opens the Watchy app or watchy.zuxi.me". Right: "Or go to" + `watchy.zuxi.me/link` (DM Sans 40, `accent`), "and enter this code", code `K7Q-4MX` (DM Sans SemiBold 112, `text`, in a `surface-hi` box), "Waiting for approval…" with a progress dot, "Code expires in 9:41" (`text-faint`). Focus (a11y R3): the code panel is the initial focus and carries the TV ring (overlay layer `Focus ring (code panel)` on the frame, node 25:433: 6 px `focus` stroke bound to `focus-ring-width`, 6 px gap, 12 px outside the panel, no zoom). Both buttons are TV/Secondary button at Rest, y=868: "Get a new code" (x=96) and "Use username and password" (x=768), the same x positions as on code-expired and failed so focus does not jump. Focus order: code panel, Get a new code, Use username and password. The ring's outer edge reaches x=84 and x=1836, 12 px inside the 96 px margin on each side (same accepted case as the Home tile ring, a11y N3).
+- [ice-tv/Sign-in/code-expired](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-451): same layout, QR at 25% opacity, captions and code `text-faint`, "This code has expired" (`text`) + "Get a new code to keep signing in." (`text-dim`); expiry is not an error, so no `error` color. TV/Primary button "Get a new code" Focused (x=96, y=868); TV/Secondary button "Use username and password" at Rest (x=768, y=868), same positions as on Sign-in/code. QR tile 440, panel 600 high, wordmark at y=48.
+- [ice-tv/Sign-in/failed](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=25-434): new (review #1), placed under Sign-in/approved. Same layout as code-expired: QR at 25% opacity, captions and code `text-faint`, message "Couldn't sign in" (`text`) + "Something went wrong after approval. Try again with a new code." (`text-dim`). TV/Primary button "Get a new code" Focused, TV/Secondary button "Use username and password" at Rest. Not for a failed code request or offline TV (still open, see Requests).
 - [ice-tv/Sign-in/approved](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-480): QR and code replaced by a large check icon (`accent`), "Approved on your phone", "Signing in…" (`text-dim`). No focusable element: the TV signs in by itself and the remote has nothing to do here.
 - [ice-tv/Sign-in/password](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-99): former `ice-tv/Setup/rest`, now the smaller fallback. Title "Sign in with password", Back hint "‹ Back   Use a code instead" (`text-dim`, top left), Username field Focused, Sign in at rest. Second field is labelled "Password" (as in today's apps).
 - [ice-tv/Sign-in/password-error](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-100): former `ice-tv/Setup/error`. Password field in Error, "Wrong username or password", Password field Error+Focused (focus follows the failed field; Sign in at rest). Same title and Back hint.
@@ -57,10 +58,14 @@ Interactions (keyboard in the prototype player, plus click where noted):
 
 | From | Input | To |
 | --- | --- | --- |
-| Sign-in/code | Enter (on "Use username and password") | Sign-in/password |
+| Sign-in/code | click "Use username and password" (Enter while it is focused; the code panel is focused first) | Sign-in/password |
 | Sign-in/code | after 6 s (stands in for approval on the phone) | Sign-in/approved |
 | Sign-in/code-expired | Enter (on "Get a new code") | Sign-in/code |
+| Sign-in/code-expired | click "Use username and password" | Sign-in/password |
 | Sign-in/approved | after 2 s | Home/tile-focused |
+| Sign-in/approved | key F (alternative path: sign-in fails after approval) | Sign-in/failed |
+| Sign-in/failed | Enter (on "Get a new code") | Sign-in/code |
+| Sign-in/failed | click "Use username and password" | Sign-in/password |
 | Sign-in/password | Esc or Backspace (Back) | Sign-in/code |
 | Sign-in/password | Enter, or click Sign in | Home/tile-focused |
 | Sign-in/password-error | Esc or Backspace (Back) | Sign-in/code |
@@ -76,7 +81,7 @@ Interactions (keyboard in the prototype player, plus click where noted):
 | Player/osd | Esc or Backspace (Back) | Home/tile-focused |
 | Update/dialog | Enter, Back, click Later | Home/tile-focused |
 
-Update/dialog has no inbound link: it is a system dialog shown over Home on start. Sign-in/code-expired has no inbound link: the app shows it when the code timer ends (no timer in the prototype). Sign-in/approved has no focused element by design.
+Update/dialog has no inbound link: it is a system dialog shown over Home on start. Sign-in/code-expired has no inbound link: the app shows it when the code timer ends (no timer in the prototype). Sign-in/approved has no focused element by design. Sign-in/failed has no timer inbound link: the app shows it when sign-in fails after approval (reachable in the prototype with key F on Sign-in/approved).
 
 ## Not built as specified
 
@@ -99,7 +104,17 @@ Closed in A5.3:
 - Promote to component: closed for Top bar (TV/Top bar) and Guide feed label (TV/Guide label).
 - Copy: the second field reads "Password" and the error "Wrong username or password" (today's apps).
 
+Closed in A5.4:
+- a11y R3: closed. Sign-in/code: the code panel is the initial focus with the TV ring (6 px `focus`, 6 px gap, no zoom); "Use username and password" is at Rest. Focus order on Sign-in/code: code panel, Get a new code, Use username and password (OK on the panel re-reads the code).
+- a11y S4: closed. "Get a new code" (Secondary, Rest) on Sign-in/code at x=96, "Use username and password" at x=768; same x on code-expired and failed, so focus does not jump. "Get a new code" stays Focused on code-expired and failed.
+- Review #1: closed for sign-in failing after approval (Sign-in/failed, approved leads to failed as an alternative path, failed leads to code on OK). A failed code request and an offline TV still have no frame.
+- Review #3: closed. Component descriptions on TV/Game tile, TV/Sign-in field and the Focused variants.
+- Review #5: closed. Wordmark at y=48 on code, code-expired, approved and failed.
+- Review #7: closed. TV/Error message default "Wrong username or password".
+- Review #8: closed. QR tile 440 (modules scaled, quiet zone unchanged); the panel grew from 568 to 600 and the buttons moved from y=840 to y=868.
+
 Open:
+- REQUEST a11y-designer: the locked notes on Sign-in/code (pill "1 Use username and password, button, initial focus", focus order), code-expired (pill positions), and a new notes group for Sign-in/failed (alert "Couldn't sign in", focus on Get a new code). Pills were only moved clear of the controls here: 20:446, 20:448, 20:452 (code), 20:457, 20:459, 20:461, 20:465 (code-expired).
 - REQUEST a11y-designer: the locked notes in 11:99 and 11:100 and `a11y.md` still say "Access key" (name, error text, "Access key field, invalid" pill); rename to "Password" and update the Setup error announcement. Also the Setup/error focus order now starts at Password after a failed sign-in, and the pills on 11:101/11:102 do not cover the new eyebrows (headings, level 2).
 - REQUEST canvas-designer (later): promote Feed avatar and Update dialog panel to components (not part of A5.3).
 - REQUEST ui-layout-engineer: Feed chips are 32 px wider; the Home feed row (Feed chips frames 11:178, 11:201) fits at 1920 px but builders should check the longest feed names.

@@ -67,6 +67,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Google Play's automatic protection needs minSdk 24, so the Play build starts at 24.
+// The GitHub APK (release) stays at 23 so older TVs can still sideload it.
+androidComponents {
+    beforeVariants(selector().withBuildType("play")) { it.minSdk = 24 }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")

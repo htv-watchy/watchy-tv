@@ -118,8 +118,16 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew bundlePlay -PappVersion="$VERSION"
-          ! unzip -p app/build/outputs/bundle/play/app-play.aab base/manifest/AndroidManifest.xml | strings | grep -q REQUEST_INSTALL_PACKAGES \
+          # Check what Play will see: minSdk >= 24 (automatic protection), no self-install permission.
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          m="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle app/build/outputs/bundle/play/app-play.aab)"
+          min="$(printf '%s' "$m" | grep -o 'minSdkVersion="[0-9]*"' | grep -o '[0-9]*')"
+          echo "Play bundle minSdk: $min"
+          [ "${min:-0}" -ge 24 ] || { echo "::error::The Play bundle has minSdk $min; Play automatic protection needs 24 or higher"; exit 1; }
+          ! printf '%s' "$m" | grep -q REQUEST_INSTALL_PACKAGES \
             || { echo "::error::The Play bundle still asks for REQUEST_INSTALL_PACKAGES"; exit 1; }
+          # The GitHub APK must stay at minSdk 23 for older TVs.
+          grep -q 'minSdk = 23' app/build.gradle.kts || { echo "::error::defaultConfig minSdk changed; the GitHub APK should stay at 23"; exit 1; }
       - name: Screenshots
         if: github.event_name == 'pull_request'
         working-directory: android

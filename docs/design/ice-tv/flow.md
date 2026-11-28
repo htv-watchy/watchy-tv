@@ -22,6 +22,19 @@ Section `Components` ([https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watch
 - [TV/Top bar](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-415): property `Current` = Home, Guide, Settings (variants [15:377](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-377), [15:388](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-388), [15:399](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-399)). Wordmark, tabs (current one Selected), clock, Settings and Sign out buttons (Settings is Selected on the Settings variant). Instanced at 96,44 on Home (both frames), Guide, Settings and the Update background; tab and button clicks are wired on the instances.
 - [TV/Guide label](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-604): single component, 560×86. Avatar (72×72 circle, initials centred), game title, programme line; override the three texts. Instanced once per Guide row at x=96.
 
+## Streaming components
+
+Section `Streaming` ([30:137](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=30-137)) on page `Components`, built in A7.1 and fixed in A7.2. Sources in frame `Streaming sets (source)` (30:138); labelled states in 30:139. All paints bind to `Color` roles. Older sets (TV/Badge, TV/Primary button, TV/Secondary button, TV/Guide label) stay in 7:3.
+
+- [TV/Nav rail](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-305): `Expanded` (false, true) x `Current` (Home, Guide, Settings). Collapsed 96x1080 on `surface` ([Home](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-137), [Guide](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-161), [Settings](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-185)); expanded variants are 1920 wide including the `scrim` over the rest of the screen ([Home](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-209), [Guide](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-241), [Settings](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-273)).
+- [TV/Nav item](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=30-292): `Kind` (Home, Guide, Settings, Sign out) x `State` (Rest, Selected, Focused, Selected+Focused) x `Expanded`. Inside the rail; swap a nested item to Selected+Focused to show rail focus.
+- [TV/Hero](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=32-320): 1824x620, `State` = Rest, Watch focused, Broadcasts focused. A7.2 fixes: eyebrow default is "NHL · FEATURED" (the LIVE badge carries live or soon); the Watch button is a TV/Primary button instance with `Show icon` on (the old play-icon overlay is gone); Content moved to x=56 (text at x=152 on screen) and the page dots to x=1596 (96 px right margin).
+- [TV/Primary button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-67): new boolean `Show icon` (default off): 32 px play icon before the label, `text` at Rest and `on-accent` when Focused, 12 px gap, group centred. Used by the hero Watch button (280x100).
+- [TV/Art card](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=33-271): Rest 416x234 and Focused 456.6x267.4 (pre-scaled 1.04 with the 6 px ring and 6 px gap, as TV/Game tile). Texts `Matchup text` and `Time`, `Badge slot` (swap to TV/Badge Soon).
+- [TV/Row header](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=33-272): properties `Title`, `Count`, `Show count`.
+- [TV/Broadcast row](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=34-287): Rest, Selected, Focused, Selected+Focused; `Show tag`.
+- [TV/Broadcast picker](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=34-288): 720x564 panel with three TV/Broadcast row instances (names, initials and roles are overrides).
+
 ## Brand
 
 Section `Brand` ([6:2](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=6-2)) on page `Components`. Anxler outlines, no font dependency.
@@ -45,12 +58,25 @@ Section `ice-tv` on page `Screens` ([11:98](https://www.figma.com/design/g74EMUh
 
 Placeholders: the code `K7Q-4MX`, its format and the 9:41 expiry are placeholders pending the shared sign-in spec (Linear POO-19). The QR content (`...?code=K7Q4MX`) is a placeholder for the same reason.
 
-- [ice-tv/Home/tile-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101): Top bar, hero tile Focused with LIVE, eyebrow "LIVE NOW", info column and feed chips (Home chip Selected), eyebrow "STARTING SOON" with the SOON tile row. Eyebrows: IBM Plex Sans Medium 24, letter-spacing 3, `text-faint`, above each title.
-- [ice-tv/Home/feed-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-102): Same as above with the Home feed chip Selected+Focused and the tile at rest.
-- [ice-tv/Guide/cell-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-103): Guide tab Selected, detail header, 3 h axis in 30 min slots, five feed rows (TV/Guide label), Now cells, one cell Focused, now-line. The now-line sits behind the cells, so it shows only in the header and the row gaps, never across cell text.
-- [ice-tv/Settings/option-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-104): Stream format options: Auto Selected, fMP4 Focused, MPEG-TS at rest, hint and device line. Top bar shows the Settings icon button Selected.
+- [ice-tv/Home/hero](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=39-1121): new. Collapsed rail (Current=Home) at x=0; TV/Hero (Watch focused, "Flames at Oilers", 3 broadcasts) at x=96 y=0, full-bleed to the right edge; "Live now" row header at (152, 762) and four TV/Art cards at Rest (y=850, 448 px pitch, x=152 to 1912), cut by the bottom edge. Focus: Watch. Rows bleed to the screen edge on the right by design (a scroller), all other content keeps the 96 px margin.
+- [ice-tv/Home/hero-broadcasts](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1530): same as Home/hero with the hero in Broadcasts focused (focus on Broadcasts). Extra frame, so the prototype can move Right inside the hero.
+- [ice-tv/Home/row](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=40-1205): focus moved Down into "Live now". The page is scrolled up: the hero is a 420 px backdrop (`Hero backdrop`, TV/Hero Rest at y=-190 with Actions and page dots hidden, plus a `bg` fade) showing the focused game: LIVE badge, "Bruins at Maple Leafs", "3rd period · 1–1 · 3 broadcasts". "Live now" header y=284, cards y=372 with card 2 (BOS @ TOR) Focused (pre-scaled, ring not clipped), "Up next" header y=676 with SOON cards (y=764), "Oilers" header y=1034 (start of the by-team row).
+- [ice-tv/Home/row-team](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=40-1386): focus in the "Oilers" row (card 1 CGY @ EDM Focused), scrolled further: tail of "Live now" cut at the top, "Up next" header y=120, "Oilers" header y=512, "Maple Leafs" header y=880 with cards peeking at the bottom.
+- [ice-tv/Home/rail](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1770): focus moved Left into the rail. TV/Nav rail Expanded=true, Current=Home, the Home item swapped to Selected+Focused (30:221); the rest of the screen is dimmed by the rail's `scrim`. Underneath: Home/hero content with the hero at Rest, so the only focus is the rail item.
+- [ice-tv/Home/broadcasts](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1647): Home/hero content (hero Rest) under a `scrim` rectangle over the whole content (x=96 to 1920), TV/Broadcast picker at (1104, 40) so its right edge is at 1824. Rows: Sportsnet (Home · English, Selected, "Recommended"), TSN (Away · English, Focused), RDS (Home · French, Rest). Hint "Back to close" in `text-dim` under the picker, right aligned.
+
+- [ice-tv/Guide/cell-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-103): changed in A7.2: TV/Top bar removed, collapsed rail (Current=Guide, 41:1875) instead, clock "7:42 PM" top right (`text-dim`, ends at x=1824). Content now starts at x=152; the grid (cells, time labels, now-line) is scaled 0.95 horizontally to keep the 96 px right margin. Detail header, 3 h axis in 30 min slots, five feed rows (TV/Guide label), Now cells, one cell Focused, now-line. The now-line sits behind the cells, so it shows only in the header and the row gaps, never across cell text.
+- [ice-tv/Settings/option-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-104): Stream format options: Auto Selected, fMP4 Focused, MPEG-TS at rest, hint and device line. A7.2: TV/Top bar removed, collapsed rail (Current=Settings, 41:1923), clock top right (`text-dim`), content shifted +56 to x=152.
 - [ice-tv/Player/osd](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-105): Full-bleed video placeholder with the OSD panel (LIVE, title, feed) on `scrim`.
-- [ice-tv/Update/dialog](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-106): Home behind a `scrim` overlay, centred `surface` dialog, Update Focused, Later at rest (TV/Secondary button).
+- [ice-tv/Update/dialog](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-106): A7.2: background swapped to the Home/hero composition (collapsed rail, hero at Rest, Live now row), behind a `scrim` overlay, centred `surface` dialog, Update Focused, Later at rest (TV/Secondary button).
+
+
+## Archive
+
+Row `archive` at the bottom of section `ice-tv` (y=4240; label `archive` at y=4140). Kept, not deleted; the old Top bar frames are no longer reachable from the flow.
+
+- [ice-tv/Home/hero/previous](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101): the former Home with the hero tile focused.
+- [ice-tv/Home/feed-focused/previous](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-102): the former Home with the Home feed chip focused.
 
 ## Splash
 
@@ -58,7 +84,7 @@ Row of three 1920×1080 `bg` frames below the Sign-in/failed row in section `ice
 
 - [ice-tv/Splash/start](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-434): the Splash group at opacity 0 (dashed note below the frame says so).
 - [ice-tv/Splash/shown](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-442): group at 100%, nothing else.
-- [ice-tv/Splash/handoff](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-450): crossfade midpoint, Splash group at 50% over Sign-in/code at 50% (a copy of 17:428 without notes). The signed-in path crosses into Home/tile-focused ([11:101](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101)) the same way; only the Sign-in/code path is wired in the prototype.
+- [ice-tv/Splash/handoff](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-450): crossfade midpoint, Splash group at 50% over Sign-in/code at 50% (a copy of 17:428 without notes). The signed-in path crosses into Home/hero ([39:1121](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=39-1121)) the same way; only the Sign-in/code path is wired in the prototype.
 - [Splash timing spec card](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-514): the table below, bound to `surface`, `text`, `text-dim`.
 
 Timing (identical on Android TV and Tizen, Dark only, shared with the desktop and mobile app):
@@ -76,6 +102,8 @@ Prototype: start (after 0 ms, Smart animate, 300 ms, custom bezier 0.2,0,0,1) to
 
 Flow start "TV launch" (Splash/start): https://www.figma.com/proto/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-434&starting-point-node-id=26-434. The sign-in flow `ice-tv: Sign in to Home` stays as the second flow.
 
+Hero click targets: Watch to Player/osd, Broadcasts to Home/broadcasts. The old top-bar tab and button links are gone with TV/Top bar; the archived frames keep their old links.
+
 Prototype start (Sign-in/code, flow `ice-tv: Sign in to Home`): https://www.figma.com/proto/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-428&starting-point-node-id=17-428
 
 Interactions (keyboard in the prototype player, plus click where noted):
@@ -86,26 +114,37 @@ Interactions (keyboard in the prototype player, plus click where noted):
 | Sign-in/code | after 6 s (stands in for approval on the phone) | Sign-in/approved |
 | Sign-in/code-expired | Enter (on "Get a new code") | Sign-in/code |
 | Sign-in/code-expired | click "Use username and password" | Sign-in/password |
-| Sign-in/approved | after 2 s | Home/tile-focused |
+| Sign-in/approved | after 2 s | Home/hero |
 | Sign-in/approved | key F (alternative path: sign-in fails after approval) | Sign-in/failed |
 | Sign-in/failed | Enter (on "Get a new code") | Sign-in/code |
 | Sign-in/failed | click "Use username and password" | Sign-in/password |
 | Sign-in/password | Esc or Backspace (Back) | Sign-in/code |
-| Sign-in/password | Enter, or click Sign in | Home/tile-focused |
+| Sign-in/password | Enter, or click Sign in | Home/hero |
 | Sign-in/password-error | Esc or Backspace (Back) | Sign-in/code |
-| Sign-in/password-error | Enter | Home/tile-focused |
-| Home/tile-focused | Right | Home/feed-focused |
-| Home/tile-focused | Enter, or click tile | Player/osd |
-| Home/feed-focused | Left | Home/tile-focused |
-| Home/feed-focused | Enter | Player/osd |
-| Home (both) | click Guide tab | Guide/cell-focused |
-| Home (both), Guide | click Settings button | Settings/option-focused |
-| Guide, Settings | click Home tab; Esc or Backspace (Back) | Home/tile-focused |
-| Settings | click Guide tab | Guide/cell-focused |
-| Player/osd | Esc or Backspace (Back) | Home/tile-focused |
-| Update/dialog | Enter, Back, click Later | Home/tile-focused |
+| Sign-in/password-error | Enter | Home/hero |
+| Home/hero | Right | Home/hero-broadcasts (Broadcasts focused) |
+| Home/hero | Down | Home/row |
+| Home/hero | Left | Home/rail |
+| Home/hero | Enter on Watch, or click Watch | Player/osd |
+| Home/hero-broadcasts | Enter on Broadcasts, or click Broadcasts | Home/broadcasts |
+| Home/hero-broadcasts | Left | Home/hero |
+| Home/hero-broadcasts | Down | Home/row |
+| Home/broadcasts | Esc or Backspace (Back) | Home/hero |
+| Home/broadcasts | Enter on the focused broadcast | Player/osd |
+| Home/row | Down | Home/row-team |
+| Home/row | Up | Home/hero |
+| Home/row | Left | Home/rail |
+| Home/row, Home/row-team | Enter, or click the focused card | Player/osd |
+| Home/row-team | Up | Home/row |
+| Home/row-team | Left | Home/rail |
+| Home/rail | Right, Esc or Backspace (Back), Enter on Home | Home/hero |
+| Home/rail | click Guide item / Settings item (stands in for Down then OK) | Guide/cell-focused / Settings/option-focused |
+| Home (all, collapsed rail), Guide, Settings | click rail item Guide / Settings / Home | Guide/cell-focused / Settings/option-focused / Home/hero |
+| Guide, Settings | Esc or Backspace (Back) | Home/hero |
+| Player/osd | Esc or Backspace (Back) | Home/hero |
+| Update/dialog | Enter, Back, click Later | Home/hero |
 
-Update/dialog has no inbound link: it is a system dialog shown over Home on start. Sign-in/code-expired has no inbound link: the app shows it when the code timer ends (no timer in the prototype). Sign-in/approved has no focused element by design. Sign-in/failed has no timer inbound link: the app shows it when sign-in fails after approval (reachable in the prototype with key F on Sign-in/approved).
+Home/rail has no Down move: the prototype stands in with a click on the rail items. Update/dialog has no inbound link: it is a system dialog shown over Home on start. Sign-in/code-expired has no inbound link: the app shows it when the code timer ends (no timer in the prototype). Sign-in/approved has no focused element by design. Sign-in/failed has no timer inbound link: the app shows it when sign-in fails after approval (reachable in the prototype with key F on Sign-in/approved).
 
 ## Not built as specified
 

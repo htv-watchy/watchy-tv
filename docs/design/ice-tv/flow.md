@@ -28,12 +28,22 @@ Section `Streaming` ([30:137](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7
 
 - [TV/Nav rail](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-305): `Expanded` (false, true) x `Current` (Home, Guide, Settings). Collapsed 96x1080 on `surface` ([Home](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-137), [Guide](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-161), [Settings](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-185)); expanded variants are 1920 wide including the `scrim` over the rest of the screen ([Home](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-209), [Guide](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-241), [Settings](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=31-273)).
 - [TV/Nav item](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=30-292): `Kind` (Home, Guide, Settings, Sign out) x `State` (Rest, Selected, Focused, Selected+Focused) x `Expanded`. Inside the rail; swap a nested item to Selected+Focused to show rail focus.
-- [TV/Hero](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=32-320): 1824x620, `State` = Rest, Watch focused, Broadcasts focused. A7.2 fixes: eyebrow default is "NHL · FEATURED" (the LIVE badge carries live or soon); the Watch button is a TV/Primary button instance with `Show icon` on (the old play-icon overlay is gone); Content moved to x=56 (text at x=152 on screen) and the page dots to x=1596 (96 px right margin).
+- [TV/Hero](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=32-320): 1824x620, `State` = Rest, Watch focused, Broadcasts focused. A7.2 fixes: eyebrow default is "NHL · FEATURED" (the LIVE badge carries live or soon); the Watch button is a TV/Primary button instance with `Show icon` on (the old play-icon overlay is gone); Content moved to x=56 (text at x=152 on screen). A7.6: the page dots are hidden in all three variants (32:262, 32:288, 32:314) and so in every instance; the left scrim is flat `scrim` (alpha 0.60) from x=0 to x=700, then fades to 0 by x=1368 (the bottom scrim is unchanged); the `Team pair` placeholder reads "CGY   vs   EDM" (still `text-faint`, art stand-in).
 - [TV/Primary button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-67): new boolean `Show icon` (default off): 32 px play icon before the label, `text` at Rest and `on-accent` when Focused, 12 px gap, group centred. Used by the hero Watch button (280x100).
-- [TV/Art card](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=33-271): Rest 416x234 and Focused 456.6x267.4 (pre-scaled 1.04 with the 6 px ring and 6 px gap, as TV/Game tile). Texts `Matchup text` and `Time`, `Badge slot` (swap to TV/Badge Soon).
+- [TV/Art card](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=33-271): Rest 416x234 and Focused 456.6x267.4 (pre-scaled 1.04 with the 6 px ring and 6 px gap, as TV/Game tile). Texts `Matchup text` and `Time`, `Badge slot` (swap to TV/Badge Soon). A7.6: the bottom `Scrim` (33:255 Rest, 33:265 Focused) is flat `scrim` (0.60) from y=140 (y=145.6 Focused) to the bottom and fades only above that; the `Team pair` placeholder in every instance carries the card's own teams ("CGY   vs   EDM", "BOS   vs   TOR", ...).
 - [TV/Row header](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=33-272): properties `Title`, `Count`, `Show count`.
 - [TV/Broadcast row](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=34-287): Rest, Selected, Focused, Selected+Focused; `Show tag`.
 - [TV/Broadcast picker](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=34-288): 720x564 panel with three TV/Broadcast row instances (names, initials and roles are overrides).
+
+## Home behaviour rules (A7.6, from the a11y audit H1 to H7)
+
+- **Featured game (H1):** the hero shows one featured game: the first live game, else the next game. No carousel, no page dots, no auto-advance. The dots are hidden in TV/Hero.
+- **Scrims over art (H2):** left hero scrim and card bottom scrim are flat `scrim` (0.60) under the text and fade only beyond it (hero: flat to x=700, gone by x=1368; card: flat from y=140 to the bottom). Builders draw them over every real image and never rely on dark art.
+- **Row viewport (H3):** a row viewport starts at x=96 with 56 px start padding, and has 24 px padding above and below. When focus moves to a card whose right edge would pass x=1800, the row scrolls one pitch (448 px) to the left so the focus ring (outer edge at most x=1824) is never clipped; the first card may be partly off to the left behind the rail edge. Rows may bleed off the right edge only at rest (unfocused neighbors and a row with no focus). The focused card draws above its neighbors. Frame: Home/row-scrolled.
+- **Focus returns to the opener (H4):** focus returns to the control that opened an overlay or screen (card, Watch, Broadcasts), with the row scroll position kept. The prototype shows this for the picker (Home/broadcasts Back goes to Home/hero-broadcasts). Other prototype links (Home/rail, Player/osd to Home/hero) are shortcuts.
+- **Sign out confirms (H5):** OK on the rail's Sign out item opens Home/sign-out-confirm with Cancel focused. Cancel and Back return to the rail (focus on the Sign out item; the prototype lands on Home/rail). Sign out goes to Sign-in/code. The rest of the screen is inert under `scrim`.
+- **Picker scrim (H6):** the scrim covers the rail too; rail and hero are inert while the picker is open.
+- **Back (H7):** Back from a row scrolls the page to the top and focuses Watch; Back on Home/hero exits the app (system). With the rail or the picker open, Back closes them first.
 
 ## Brand
 
@@ -63,7 +73,10 @@ Placeholders: the code `K7Q-4MX`, its format and the 9:41 expiry are placeholder
 - [ice-tv/Home/row](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=40-1205): focus moved Down into "Live now". The page is scrolled up: the hero is a 420 px backdrop (`Hero backdrop`, TV/Hero Rest at y=-190 with Actions and page dots hidden, plus a `bg` fade) showing the focused game: LIVE badge, "Bruins at Maple Leafs", "3rd period · 1–1 · 3 broadcasts". "Live now" header y=284, cards y=372 with card 2 (BOS @ TOR) Focused (pre-scaled, ring not clipped), "Up next" header y=676 with SOON cards (y=764), "Oilers" header y=1034 (start of the by-team row).
 - [ice-tv/Home/row-team](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=40-1386): focus in the "Oilers" row (card 1 CGY @ EDM Focused), scrolled further: tail of "Live now" cut at the top, "Up next" header y=120, "Oilers" header y=512, "Maple Leafs" header y=880 with cards peeking at the bottom.
 - [ice-tv/Home/rail](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1770): focus moved Left into the rail. TV/Nav rail Expanded=true, Current=Home, the Home item swapped to Selected+Focused (30:221); the rest of the screen is dimmed by the rail's `scrim`. Underneath: Home/hero content with the hero at Rest, so the only focus is the rail item.
-- [ice-tv/Home/broadcasts](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1647): Home/hero content (hero Rest) under a `scrim` rectangle over the whole content (x=96 to 1920), TV/Broadcast picker at (1104, 40) so its right edge is at 1824. Rows: Sportsnet (Home · English, Selected, "Recommended"), TSN (Away · English, Focused), RDS (Home · French, Rest). Hint "Back to close" in `text-dim` under the picker, right aligned.
+- [ice-tv/Home/broadcasts](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=41-1647): Home/hero content (hero Rest) under a `scrim` rectangle over the whole frame, TV/Broadcast picker at (1104, 64) so its right edge is at 1824. Rows: Sportsnet (Home · English, Selected, "Recommended"), TSN (Away · English, Focused), RDS (Home · French, Rest). Hint "Back to close" in `text-dim` under the picker, right aligned. A7.6 (H6): the `scrim` rectangle now covers the whole frame including the rail (x=0 to 1920), and the picker sits at (1104, 64), so its top is inside the 54 px vertical overscan; the hint moved down with it (y=652).
+
+- [ice-tv/Home/row-scrolled](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=49-1800): A7.6 (H3). "Live now" (5 games here, so there is something to scroll) after the row scrolled one card pitch (448 px) to the left: card 1 at x=-296 shows only a sliver behind the rail edge (the rail is above the cards in z-order), cards 2 and 3 at Rest (x=152, 600), card 4 (NYR @ NJD) Focused at x=1028 to 1485 with its ring fully inside x<=1824, card 5 at x=1496 bleeds off the right edge as an unfocused neighbor. The hero backdrop shows the focused game (Rangers at Devils). Rows below stay at rest. Built from Home/row.
+- [ice-tv/Home/sign-out-confirm](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=49-2012): A7.6 (H5). Home/hero (hero Rest) dimmed by a full-frame `scrim`, centred `surface` dialog (800 wide, r40, like Update/dialog 11:106): title "Sign out of Watchy?", body `text-dim` "You'll need to sign in again with a code or your password.", TV/Secondary button "Cancel" Focused (default, top) and TV/Primary button "Sign out" Rest (below).
 
 - [ice-tv/Guide/cell-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-103): changed in A7.2: TV/Top bar removed, collapsed rail (Current=Guide, 41:1875) instead, clock "7:42 PM" top right (`text-dim`, ends at x=1824). Content now starts at x=152; the grid (cells, time labels, now-line) is scaled 0.95 horizontally to keep the 96 px right margin. Detail header, 3 h axis in 30 min slots, five feed rows (TV/Guide label), Now cells, one cell Focused, now-line. The now-line sits behind the cells, so it shows only in the header and the row gaps, never across cell text.
 - [ice-tv/Settings/option-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-104): Stream format options: Auto Selected, fMP4 Focused, MPEG-TS at rest, hint and device line. A7.2: TV/Top bar removed, collapsed rail (Current=Settings, 41:1923), clock top right (`text-dim`), content shifted +56 to x=152.
@@ -129,15 +142,22 @@ Interactions (keyboard in the prototype player, plus click where noted):
 | Home/hero-broadcasts | Enter on Broadcasts, or click Broadcasts | Home/broadcasts |
 | Home/hero-broadcasts | Left | Home/hero |
 | Home/hero-broadcasts | Down | Home/row |
-| Home/broadcasts | Esc or Backspace (Back) | Home/hero |
+| Home/broadcasts | Esc or Backspace (Back) | Home/hero-broadcasts (focus returns to Broadcasts) |
 | Home/broadcasts | Enter on the focused broadcast | Player/osd |
 | Home/row | Down | Home/row-team |
+| Home/row | Right (stands in for Right twice: card 4) | Home/row-scrolled |
+| Home/row-scrolled | Esc or Backspace (Back), Up | Home/hero (Back scrolls to the top, Watch focused) |
+| Home/row-scrolled | Enter | Player/osd |
+| Home/row-scrolled | Left | Home/row |
 | Home/row | Up | Home/hero |
 | Home/row | Left | Home/rail |
 | Home/row, Home/row-team | Enter, or click the focused card | Player/osd |
 | Home/row-team | Up | Home/row |
 | Home/row-team | Left | Home/rail |
 | Home/rail | Right, Esc or Backspace (Back), Enter on Home | Home/hero |
+| Home/rail | click Sign out item (stands in for Down x3, OK) | Home/sign-out-confirm |
+| Home/sign-out-confirm | Esc or Backspace (Back), Enter (Cancel is focused), click Cancel | Home/rail |
+| Home/sign-out-confirm | click Sign out | Sign-in/code |
 | Home/rail | click Guide item / Settings item (stands in for Down then OK) | Guide/cell-focused / Settings/option-focused |
 | Home (all, collapsed rail), Guide, Settings | click rail item Guide / Settings / Home | Guide/cell-focused / Settings/option-focused / Home/hero |
 | Guide, Settings | Esc or Backspace (Back) | Home/hero |

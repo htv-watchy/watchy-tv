@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ice palette, Dark only (docs/design/ice-tv/tokens.md §2). -->
 <resources>
-    <color name="bg">#0B0E13</color>
-    <color name="surface">#151A22</color>
-    <color name="surface_hi">#1E2530</color>
-    <color name="stroke">#2A3240</color>
-    <color name="text">#F2F4F8</color>
-    <color name="text_dim">#9AA4B2</color>
-    <color name="text_faint">#5F6978</color>
-    <color name="accent">#4C8DFF</color>
-    <color name="accent_dim">#1F3A66</color>
-    <color name="live">#E5484D</color>
-    <color name="soon">#F0A93B</color>
+    <color name="bg">#0A0F16</color>
+    <color name="surface">#121A24</color>
+    <color name="surface_hi">#1B2533</color>
+    <color name="stroke">#2B3748</color>
+    <color name="stroke_strong">#6B7A8E</color>
+    <color name="text">#EEF4FA</color>
+    <color name="text_dim">#A3B1C2</color>
+    <color name="text_faint">#8391A3</color>
+    <color name="accent">#5AB4FF</color>
+    <color name="accent_dim">#173A5E</color>
+    <color name="on_accent">#04111F</color>
+    <color name="live">#FF4D5E</color>
+    <color name="on_live">#0A0F16</color>
+    <color name="soon">#FFB547</color>
+    <color name="on_soon">#0A0F16</color>
+    <color name="focus">#EEF4FA</color>
+    <color name="error">#FF4D5E</color>
+    <color name="scrim">#990A0F16</color>
 </resources>

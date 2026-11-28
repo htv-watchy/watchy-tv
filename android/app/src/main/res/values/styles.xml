@@ -7,6 +7,17 @@
         <item name="colorAccent">@color/accent</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:textColorHint">@color/text_faint</item>
-        <item name="android:fontFamily">@font/ibmplexsans_regular</item>
+        <item name="android:fontFamily">@font/ptsans_regular</item>
+    </style>
+
+    <!-- Full-screen overlay window (picker, confirm, update dialog): the content draws its own scrim. -->
+    <style name="Theme.Watchy.Overlay" parent="Theme.Watchy">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Toast</item>
     </style>
 </resources>

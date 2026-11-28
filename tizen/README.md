@@ -1,16 +1,18 @@
 # Watchy for Samsung TV (Tizen 2.4+)
 
 A Tizen web app with the same Home and Guide screens as the Android TV app. Users sign in
-with a Watchy account at the stream server's `/auth/key` endpoint, which returns the stream
-key; the app then reads the playlist and guide straight from the stream server and plays
+on key.zuxi.me (`AUTH_ORIGIN`): by scanning a QR code or typing a short code on their phone,
+or with username and password. The TV keeps a device token (`watchy.token`), never the
+password, and gets the stream key from `/api/refresh` on each launch; the app then reads the playlist and guide straight from the stream server and plays
 streams with Samsung's built-in AVPlay player. Plain ES5 JavaScript with no build step, so it
 runs on 2016 (Tizen 2.4) models.
 
-**Settings → Playback → Stream format**: Auto (default) / fMP4 / MPEG-TS. Auto starts with
+**Settings → Stream format**: Auto (default) / fMP4 / MPEG-TS. Auto starts with
 fMP4 on Tizen 4.0+ (2018+ TVs) and MPEG-TS on older or unknown models, and switches once if
 a channel won't start (`preferredFormat` in `js/app.js`).
 
-Remote: arrows + OK to browse, Back returns to the tabs / exits. In the player, Up/Down or
+Remote: arrows + OK to browse, Left opens the nav rail (Home, Guide, Settings, Sign out),
+Back returns to the top of Home / exits. In the player, Up/Down or
 CH+/CH− change stream, OK shows the info / retries, Play/Pause pauses, Back stops.
 
 ## 1. Set up the TV and your computer (once)
@@ -39,7 +41,8 @@ stored as repository secrets, see `.github/workflows/tv.yml`) and install it wit
 A packaged app can't reinstall itself on a TV, so `js/boot.js` updates the app's code
 instead. On launch it checks the latest GitHub release for `watchy-tizen-ota.json`
 (app.js + styles, built by `package.sh`), stores it, and runs it from the next launch on.
-Images and fonts only change with a reinstall.
+Images, index.html (the splash) and boot.js only change with a reinstall; fonts are inlined
+in the stylesheet, and app.js builds every screen itself, so both travel with the update.
 
 `./package.sh` alone builds `build/`, `Watchy.wgt` (unsigned if the Tizen CLI isn't
 installed) and `watchy-tizen-ota.json`. It converts the WebP artwork to JPEG/PNG when Python Pillow is available,

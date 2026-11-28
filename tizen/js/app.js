@@ -3772,6 +3772,8 @@ var qrcode = function() {
   }
 
   window.WatchyTest = { parseM3U: parseM3U, parseXmltv: parseXmltv, buildGames: buildGames,
-    streamUrl: streamUrl, channelKey: channelKey, preferredFormat: preferredFormat };
+    streamUrl: streamUrl, channelKey: channelKey, preferredFormat: preferredFormat,
+    refreshSession: refreshSession, loginPassword: loginPassword, doSignOut: doSignOut, get: get,
+    startCode: startCode, signedIn: signedIn, token: token };
   launch();
 })();

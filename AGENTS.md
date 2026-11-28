@@ -28,7 +28,7 @@ Stack rules live in `.claude/LAYERS.md`; add overrides here in the same table fo
 - Android test: `cd android && ./gradlew testDebugUnitTest`
 - Android screenshots: `cd android && ./gradlew recordPaparazziDebug` (record) · `verifyPaparazziDebug` (verify)
 - Android build: `cd android && ./gradlew assembleRelease -PappVersion=<x.y.z>`
-- Tizen check: `node --check tizen/js/app.js && node --check tizen/js/boot.js && npx --yes acorn --ecma5 --silent tizen/js/app.js && bash -n tizen/package.sh`
+- Tizen check: `node --check tizen/js/app.js && node --check tizen/js/boot.js && npx --yes acorn --ecma5 --silent tizen/js/app.js && bash -n tizen/package.sh && node --test tizen/test/`
 - Tizen package: `cd tizen && VERSION=<x.y.z> ./package.sh [profile]` · install: `./install.sh <tv-ip> <profile>`
 
 ## Project conventions

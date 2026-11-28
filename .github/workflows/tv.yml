@@ -146,6 +146,8 @@ jobs:
           tree.write(p, encoding="UTF-8", xml_declaration=True)
           PY
           echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: node --test tizen/test/
       - name: Package
         working-directory: tizen
         env:

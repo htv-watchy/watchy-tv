@@ -1,0 +1,208 @@
+# Builds the Watchy TV apps and, when run manually, publishes them as a GitHub release.
+#
+#   Pull requests: build everything (as version 0.0.0) to check nothing is broken.
+#   Actions tab -> "TV apps" -> Run workflow (version, e.g. 2.0.0): build and publish
+#   release v<version> with all installers attached. Installed apps update themselves
+#   from the latest release.
+#
+# No stream key is built into any app: users sign in at https://tv.zuxi.me/auth/key.
+#
+# Optional repository secrets (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD   fixed APK signing key (needed so
+#                                                         updates install over old versions)
+#   TIZEN_AUTHOR_P12_BASE64, TIZEN_AUTHOR_PASSWORD,
+#   TIZEN_DISTRIBUTOR_P12_BASE64, TIZEN_DISTRIBUTOR_PASSWORD   Samsung certificates; without
+#                                                         them the .wgt is unsigned
+name: TV apps
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 2.0.0)"
+        required: true
+        default: "2.0.0"
+
+permissions:
+  contents: read
+
+# On PRs, a new push cancels CI still running for the previous one.
+concurrency:
+  group: tv-apps-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.0.0' }}
+
+jobs:
+  android:
+    name: Android TV (.apk)
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set: APK is signed with a throwaway debug key, so it won't update over other builds."
+          fi
+      - name: Build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -PappVersion="$VERSION"
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/Watchy-$VERSION-androidtv.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+      # PRs: render the TV screens on the JVM so UI changes can be reviewed without a device.
+      - name: Screenshots
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: ./gradlew recordPaparazziDebug
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: android-screenshots
+          path: android/app/src/test/snapshots/images/*
+
+  tizen:
+    name: Samsung TV (.wgt)
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: pip install --quiet pillow
+      - name: Samsung certificates
+        id: certs
+        env:
+          AUTHOR: ${{ secrets.TIZEN_AUTHOR_P12_BASE64 }}
+          AUTHOR_PW: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
+          DIST: ${{ secrets.TIZEN_DISTRIBUTOR_P12_BASE64 }}
+          DIST_PW: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
+        run: |
+          if [ -z "$AUTHOR" ] || [ -z "$DIST" ]; then
+            echo "::warning::Tizen certificates not set: the .wgt is unsigned. Sign it with your Samsung profile before installing."
+            exit 0
+          fi
+          echo "$AUTHOR" | base64 -d > "$RUNNER_TEMP/author.p12"
+          echo "$DIST" | base64 -d > "$RUNNER_TEMP/distributor.p12"
+          # Say exactly which secret is wrong instead of the Tizen CLI's generic "Invalid password".
+          bad=0
+          for c in "author:AUTHOR_PW:TIZEN_AUTHOR" "distributor:DIST_PW:TIZEN_DISTRIBUTOR"; do
+            IFS=: read -r name var secret <<< "$c"
+            f="$RUNNER_TEMP/$name.p12"
+            if ! head -c 2 "$f" | od -An -tx1 | grep -q "30 8"; then
+              echo "::error::${secret}_P12_BASE64 does not decode to a .p12 file (re-encode it with: base64 -i $name.p12 | pbcopy)"; bad=1
+            elif ! openssl pkcs12 -in "$f" -passin "env:$var" -noout 2>/dev/null && ! openssl pkcs12 -legacy -in "$f" -passin "env:$var" -noout 2>/dev/null; then
+              echo "::error::${secret}_PASSWORD does not open ${secret}_P12_BASE64 ($name.p12)"; bad=1
+            else
+              echo "$name certificate and password OK"
+            fi
+          done
+          [ "$bad" = 0 ] || exit 1
+          curl -fsSL -o "$RUNNER_TEMP/tizen-cli.bin" https://download.tizen.org/sdk/Installer/tizen-studio_6.1/web-cli_Tizen_Studio_6.1_ubuntu-64.bin
+          chmod +x "$RUNNER_TEMP/tizen-cli.bin"
+          "$RUNNER_TEMP/tizen-cli.bin" --accept-license "$HOME/tizen-studio"
+          echo "$HOME/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
+          "$HOME/tizen-studio/tools/ide/bin/tizen" security-profiles add -n watchy \
+            -a "$RUNNER_TEMP/author.p12" -p "$AUTHOR_PW" -d "$RUNNER_TEMP/distributor.p12" -dp "$DIST_PW"
+          # The CLI saves the passwords encrypted with a desktop keyring that CI runners don't
+          # have, so it reads them back wrong ("Invalid password"). Clear them so it asks
+          # instead; the Package step answers its prompts.
+          python3 - "$HOME/tizen-studio-data/profile/profiles.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          p = sys.argv[1]; tree = ET.parse(p)
+          for item in tree.iter("profileitem"):
+              if item.get("key"):
+                  item.set("password", "")
+          tree.write(p, encoding="UTF-8", xml_declaration=True)
+          PY
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Package
+        working-directory: tizen
+        env:
+          AUTHOR_PW: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
+          DIST_PW: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
+        run: |
+          if [ "${{ steps.certs.outputs.signed }}" = "true" ]; then
+            # The Tizen CLI asks for the certificate passwords on a terminal even though
+            # they're in the profile; expect gives it one and answers the prompts.
+            sudo apt-get install -y -q expect >/dev/null
+            expect -c '
+              set timeout 120
+              spawn ./package.sh watchy
+              expect {
+                -nocase -re {save[^\n]*password} { send -- "n\r"; exp_continue }
+                -nocase -re {author[^\n]*password:} { send -- "$env(AUTHOR_PW)\r"; exp_continue }
+                -nocase -re {distributor[^\n]*password:} { send -- "$env(DIST_PW)\r"; exp_continue }
+                -nocase -re {password:} { send -- "$env(DIST_PW)\r"; exp_continue }
+                timeout { puts "\n::error::No password prompt for 2 minutes; the Tizen CLI output is above."; exit 2 }
+                eof
+              }
+              catch wait result
+              exit [lindex $result 3]
+            ' || { echo "::error::Signing failed. Tizen CLI log:"; tail -n 60 "$HOME"/tizen-studio-data/cli/logs/cli.log || true; exit 1; }
+            # Certificates are configured, so an unsigned package would be a silent failure.
+            unzip -l Watchy.wgt | grep -q author-signature.xml || { echo "::error::Watchy.wgt is not signed"; exit 1; }
+          else
+            ./package.sh
+          fi
+          mkdir -p ../dist
+          cp Watchy.wgt "../dist/Watchy-$VERSION-samsung-tizen.wgt"
+          cp watchy-tizen-ota.json ../dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tizen
+          path: dist/*
+
+  release:
+    name: Publish release
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch'
+    needs: [android, tizen]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release v${{ env.VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          {
+            echo "Watchy $VERSION for Android TV / Google TV and Samsung TVs."
+            echo
+            echo "**New here?** See [how to install and use Watchy](https://github.com/htv-watchy/watchy/blob/main/APPS.md)."
+            echo "Already installed? The apps update themselves."
+            echo
+            echo "| Device | Download |"
+            echo "|---|---|"
+            echo "| Android TV / Google TV | \`Watchy-$VERSION-androidtv.apk\` |"
+            echo "| Samsung TV (Tizen 2.4+) | \`Watchy-$VERSION-samsung-tizen.wgt\` |"
+          } > notes.md
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Watchy $VERSION" --notes-file notes.md

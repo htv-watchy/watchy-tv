@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
     private var guide: Guide? = null
     private var loaded = false
     private var refresh: Job? = null
+    private var loading: Job? = null
     private var backHandled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,7 +87,8 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
             var n = 0
             while (isActive) {
                 clock.text = fmtTime(System.currentTimeMillis())
-                if (n % 120 == 0) load()
+                // Load off the clock loop so a slow feed never freezes the clock; skip if one is still running.
+                if (n % 120 == 0 && loading?.isActive != true) loading = launch { load() }
                 n++
                 delay(1000)
             }
@@ -95,6 +97,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
 
     override fun onStop() {
         refresh?.cancel()
+        loading = null
         super.onStop()
     }
 

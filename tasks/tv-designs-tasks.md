@@ -17,3 +17,9 @@ Accept: broadcast picker matches TV/Broadcast picker 34:288 (matchup subtitle, r
 | ID | Agent | Files | Status |
 | B2.1 | feature-builder | android/…/BroadcastPicker.kt, PlayerActivity.kt, MainActivity.kt | done |
 | B2.2 | feature-builder | android/…/GuideView.kt, SettingsView.kt, Ui.kt, HomeView.kt | done |
+
+## B3 · Tizen: close the remaining gaps to the Figma screens (Linear POO-52)
+Status: review   Depends: B1   Session: cloud-2
+Accept: every Watchy TV Figma frame audited against tizen/ in a browser render; broadcast picker (game subtitle, outlined Recommended tag, row and panel borders), Guide (CHANNEL header, spacing, "Home · Provider" channel line, detail line, Now cells accent-dim with "Live · start – end", Left/Right stay in the row), Settings (PLAYBACK overline, "Stream format" title, pill options with the selected bar under the label, device · Tizen · Watchy line), OSD line "Home · Provider", password panel wordmark, dialog border; ES5 and tizen tests green.
+| ID | Agent | Files | Status |
+| B3.1 | tizen-builder | tizen/js/app.js, tizen/css/style.css | done |

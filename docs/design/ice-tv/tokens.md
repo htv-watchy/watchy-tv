@@ -145,6 +145,15 @@ Android state lists: `res/color/pill_text.xml` and `glass_text.xml` use `@color/
 | LIVE / SOON badge | `live` fill, `on-live` text / `soon` fill, `on-soon` text | no focus | n/a | n/a |
 | OSD panel | `scrim` fill, `text` content; over video, Dark only | n/a | n/a | n/a |
 | Guide now-line | `accent` 3 px line | n/a | n/a | n/a |
+| Nav item (TV/Nav item 30:292) | icon and label `text-dim` on the rail `surface`, no fill | `accent` fill, `on-accent` icon and label | `surface-hi` fill, `text` icon and label, 4×24 px `accent` bar | `accent` fill, `on-accent` icon, label and bar (an accent bar on an accent fill is 1.00) |
+| Nav rail, collapsed (TV/Nav rail 31:305) | `surface` panel, `stroke` right edge; app icon `accent` outline on `surface` | n/a (focus lives on the nav items) | per Nav item | per Nav item |
+| Nav rail, expanded | `surface` panel + `stroke` border over a full-screen `scrim` (60%) that dims the rest of the screen; labels `text-dim` / `text` | per Nav item | per Nav item | per Nav item |
+| Hero (TV/Hero 32:320) | `Art placeholder` gradient `surface` to `surface-hi`, then `Scrim left` and `Scrim bottom` (`scrim` fading to alpha 0). Eyebrow, title, meta `text` only; LIVE badge `live` + `on-live`; page dots `stroke-strong`, current dot `accent` | buttons follow Primary / Secondary button (`accent` fill, `on-accent`) | n/a | n/a |
+| Art card (TV/Art card 33:271) | `surface` tile + `stroke` border, art, bottom `Scrim` (`scrim` fading to alpha 0); matchup and time `text` only; LIVE badge `live` + `on-live` | `focus` ring 6 px + 6 px gap, zoom 1.04 (same as Game tile) | n/a | n/a |
+| Art / hero placeholder label ("Team A vs Team B") | `text-faint` on the placeholder art. Stand-in for artwork only; it disappears with real art, so it is exempt from the "`text` only over art" rule | n/a | n/a | n/a |
+| Row header (TV/Row header 33:272) | title `text`, count `text-faint`, both on `bg` | n/a (not a stop) | n/a | n/a |
+| Broadcast row (TV/Broadcast row 34:287) | `surface` fill + `stroke` border; avatar `stroke` disc with `stroke-strong` ring and `text` initials; name `text`, role `text-dim`; "Recommended" tag: `stroke-strong` border, `text-dim` label, no fill | `accent` fill; name, role, tag border and label, avatar ring `on-accent`; avatar disc stays `stroke` with `text` initials (the on-accent ring closes the disc) | `surface-hi` fill, same content colors as rest, 4×24 px `accent` bar | `accent` fill, content and bar `on-accent` |
+| Broadcast picker (TV/Broadcast picker 34:288) | `surface` panel + `stroke` border over a full-screen `scrim`; title `text`, subtitle `text-dim`; rows follow Broadcast row. Hint ("Back to close") sits on the scrim and is `text` | row focus per Broadcast row | the current broadcast is `surface-hi` + `accent` bar | `accent` fill, `on-accent` content and bar |
 
 TV decision (PM default, passed by a11y): the input focus is the same ring and gap as the game tile, without the zoom. FOLLOW-UP watchy: record the TV input focus rule (ring + gap, no zoom) in docs/design/foundations/tokens.md §5
 
@@ -214,8 +223,54 @@ Foreground/background pairs actually bound in the components (Figma sections `Co
 | TV/OSD panel | text on scrim over white video | 4.56 | 4.5 | pass |
 | TV/OSD panel | text on scrim over black video | 18.01 | 4.5 | pass |
 | TV/OSD panel | live badge fill on scrim over black | 6.15 | 3 | pass |
+| TV/Nav item Rest, Nav rail | text-dim (icon, label) on surface | 8.03 | 3 / 4.5 | pass |
+| TV/Nav item Selected | text (icon, label) on surface-hi | 13.95 | 3 / 4.5 | pass |
+| TV/Nav item, Nav rail Selected | accent bar on surface-hi | 6.92 | 3 | pass |
+| TV/Nav item Focused | on-accent (icon, label) on accent | 8.51 | 3 / 4.5 | pass |
+| TV/Nav item Selected+Focused | on-accent bar on accent | 8.51 | 3 | pass |
+| TV/Nav rail | app icon accent outline on surface | 7.85 | 3 | pass |
+| TV/Nav rail expanded | text on scrim over white / over black / over bg | 4.56 / 18.01 / 17.35 | 4.5 | pass |
+| TV/Nav rail expanded | panel surface vs scrim over bg / over white (edge) | 1.10 / 3.47 | n/a | n/a (decorative container; labels and nav items carry the name) |
+| TV/Nav rail expanded | panel stroke vs scrim over bg / over white | 1.59 / 2.39 | n/a | n/a (decorative) |
+| Content dimmed under the rail or picker scrim | text-dim / text-faint on scrim over white (not used: dimmed content is not interactive) | 2.31 / 1.57 | n/a | n/a (dimmed, inactive; over bg they are 8.81 / 5.99) |
+| TV/Hero | text on `Scrim left` + `Scrim bottom` over the placeholder (surface-hi, lightest point): eyebrow / title / meta | 15.56 / 15.51 / 15.89 | 3 (26, 64 and 30 px are large) | pass |
+| TV/Hero | text on both scrims over white art (worst case, at the right end and top of each text box): eyebrow / title / meta | 2.66 / 2.54 / 3.59 | 3 | FAIL for eyebrow and title; meta passes 3 and fails 4.5 |
+| TV/Hero | art luminance that still passes (uniform grey, 0 to 255): eyebrow 3 / title 3 / meta 3 / meta 4.5 | up to 238 / 232 / 255 / 220 | n/a | art contract: keep hero art at or below grey 220 under the text |
+| TV/Hero | on-live on live (badge) | 5.93 | 4.5 | pass |
+| TV/Hero | live badge fill vs scrimmed placeholder / vs scrimmed white | 5.43 / 1.23 | 3 | pass over placeholder; FAIL over white (the label carries the name) |
+| TV/Hero | page dot `accent` (current) on bottom scrim over placeholder / over white | 7.82 / 1.58 | 3 | pass / FAIL over white |
+| TV/Hero | page dot `stroke-strong` (other pages) on bottom scrim over placeholder / over white | 3.99 / 1.24 | 3 | pass / FAIL over white (passes up to art grey 81; position is also carried by the wide current dot) |
+| TV/Hero | current dot `accent` vs other dots `stroke-strong` | 1.96 | n/a | n/a (width 36 vs 12 px also marks the current page) |
+| TV/Hero, TV/Art card | placeholder label `text-faint` on surface / surface-hi (exempt, placeholder only) | 5.46 / 4.82 | 4.5 | pass |
+| TV/Art card | matchup (30 px bold) on bottom scrim over placeholder / over white, at the top of the text box | 14.67 / 1.37 | 3 | pass / FAIL over white (passes up to art grey 170) |
+| TV/Art card | time (22 px) on bottom scrim over placeholder / over white, at the top of the text box | 15.38 / 2.29 | 4.5 | pass / FAIL over white (passes up to art grey 172) |
+| TV/Art card | on-live on live (badge) | 5.93 | 4.5 | pass |
+| TV/Art card | stroke on bg (tile edge, decorative) | 1.59 | n/a | n/a (decorative) |
+| TV/Art card Focused | focus ring on bg | 17.35 | 3 | pass |
+| TV/Row header | title text on bg | 17.35 | 4.5 | pass |
+| TV/Row header | count text-faint on bg | 5.99 | 4.5 | pass |
+| TV/Broadcast row Rest | name text / role text-dim on surface | 15.81 / 8.03 | 4.5 | pass |
+| TV/Broadcast row Selected | name text / role text-dim on surface-hi | 13.95 / 7.08 | 4.5 | pass |
+| TV/Broadcast row Selected | accent bar on surface-hi | 6.92 | 3 | pass |
+| TV/Broadcast row Selected+Focused | on-accent bar on accent | 8.51 | 3 | pass |
+| TV/Broadcast row Focused | name, role, tag border and label (on-accent) on accent | 8.51 | 4.5 / 3 | pass |
+| TV/Broadcast row avatar | initials text on stroke | 10.88 | 4.5 | pass |
+| TV/Broadcast row avatar | stroke-strong ring on surface / on surface-hi | 4.00 / 3.53 | 3 | pass |
+| TV/Broadcast row Focused avatar | on-accent ring on accent; stroke disc vs accent | 8.51 / 5.40 | 3 | pass |
+| TV/Broadcast row "Recommended" tag | text-dim label on surface / on surface-hi | 8.03 / 7.08 | 4.5 | pass |
+| TV/Broadcast row "Recommended" tag | stroke-strong border on surface / on surface-hi | 4.00 / 3.53 | 3 | pass |
+| TV/Broadcast row Focused tag | on-accent border and label on accent | 8.51 | 3 / 4.5 | pass |
+| TV/Broadcast row | fill edge: surface vs bg, surface-hi vs surface (Selected on the picker panel) | 1.10 / 1.13 | n/a | n/a (the accent bar and text carry the state; decorative edge) |
+| TV/Broadcast picker | title text / subtitle text-dim on surface | 15.81 / 8.03 | 4.5 | pass |
+| TV/Broadcast picker | panel surface vs scrim over bg / over white (edge) | 1.10 / 3.47 | n/a | n/a (container, not a control; rows carry the state) |
+| TV/Broadcast picker | panel stroke vs scrim over bg | 1.59 | n/a | n/a (decorative) |
+| ice-tv/Home/broadcasts | hint "Back to close" text on scrim over bg (rebound from text-dim to text) | 17.35 | 4.5 | pass |
 
 Note: the fails are the resting button fill edges (primary `accent-dim` vs `bg` 1.65; secondary `surface-hi` vs `bg` 1.24 and vs `surface` 1.13), accepted as in §3: the label (`text` on the fill, 10.51 and 13.95) carries the name, so WCAG 1.4.11 does not require the edge. No other pair fails. The failed-sign-in frame (review #1) does not exist yet; its pairs are not measured (expected `error` icon and text on `surface` 5.40, Primary Focused 8.51). The only unbound paint is the transparent stop (alpha 0) of the `Scrim` gradient on TV/Game tile (7:13, 7:21), an allowed exception; its opaque stop is bound to `scrim`.
+
+Streaming Home audit (A7.3): every `SOLID` paint, gradient stop and effect color in Components `Streaming` 30:137, TV/Primary button 8:67 and the nine Home, Guide, Settings and Update frames is bound to a `Color` variable (886 + 936 paints checked), none to `Primitives`. One rebind: `Hint` 41:1769 on Home/broadcasts, `text-dim` to `text` (it sits above the picker scrim). Allowed unbound paints, all transparent (alpha 0): the fade-out stop of every `Scrim`, `Scrim left` (stops 1 and 2) and `Scrim bottom` gradient in TV/Hero, TV/Art card and their instances, and stop 0 of `Backdrop fade` 40:1232 on Home/row (its opaque stops are bound to `bg`). Other unbound paints are not color-designer's: the locked `a11y` note layers (`#b0005e`, white) on Guide, Settings and Update, and the white 10% outline of the `Streaming` section frame (canvas chrome). A `scrim`-bound solid paint reads back as paint opacity 0.6 (the variable alpha), not 0.6 twice.
+
+The only fails are over white art, which is the theoretical worst case with no art contract yet: hero eyebrow and title (2.66, 2.54), hero live badge edge and page dots, art card matchup and time. Over the placeholder every pair passes. FOLLOW-UP for the build: art served to the hero must stay at or below grey 220 under the text and art cards at or below grey 170 under matchup and time, or the left scrim must hold `scrim` at 60% across the text column.
 
 Binding rules checked (R1): every text, icon, avatar ring and bar on an `accent` fill is `on-accent`; Guide cell Now is `accent-dim` + `text`; selected bar `accent`, `on-accent` when focused; field Error border `error`; badges `on-live`/`on-soon`; OSD text `text` on `scrim` only. No `Primitives` variable is bound to any layer.
 

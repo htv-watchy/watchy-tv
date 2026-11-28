@@ -29,6 +29,6 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
-        <activity android:name=".PlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".PlayerActivity" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden" />
     </application>
 </manifest>

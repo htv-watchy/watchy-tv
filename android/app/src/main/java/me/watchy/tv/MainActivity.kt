@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
  * starts at x=96. Pages are views swapped in the frame. Reload 120 s, clock 1 s.
  * The session was checked by the splash (LaunchActivity) before we got here.
  */
-class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
+class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget {
     private lateinit var content: FrameLayout
     private lateinit var rail: Rail
     private lateinit var clock: TextView
@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
             content.addView(when (p) { Page.HOME -> home; Page.GUIDE -> guideView; Page.SETTINGS -> settings }, flp(MATCH, MATCH))
         }
         render()
+        remote.stateChanged()
     }
 
     private fun focusPage() {
@@ -95,6 +96,16 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        remote.attach(this)
+    }
+
+    override fun onPause() {
+        remote.detach(this)
+        super.onPause()
+    }
+
     override fun onStop() {
         refresh?.cancel()
         loading = null
@@ -115,6 +126,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
             home.error = "Can't reach Watchy"
         }
         loaded = true
+        remote.channels = channels
         render()
         if (!rail.expanded && (currentFocus == null || !isInContent(currentFocus!!))) focusPage()
     }
@@ -122,13 +134,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
     // ---- HomeView.Host
 
     override fun play(c: Channel) {
-        val list = if (channels.any { it.id == c.id }) channels else listOf(c)
-        startActivity(Intent(this, PlayerActivity::class.java).apply {
-            putExtra("index", list.indexOfFirst { it.id == c.id })
-            putExtra("urls", list.map { it.url }.toTypedArray())
-            putExtra("titles", list.map { "${it.game} · ${it.provider}" }.toTypedArray())
-            putExtra("roles", list.map { BroadcastPicker.roleLabel(it) }.toTypedArray())
-        })
+        startActivity(PlayerActivity.intent(this, channels, c))
     }
 
     override fun openRail(from: View) = rail.open(from)
@@ -136,6 +142,22 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
     override fun openGuide() { show(Page.GUIDE); focusPage() }
 
     override fun retry() { lifecycleScope.launch { load() } }
+
+    // ---- RemoteTarget
+
+    override val remoteScreen: String get() = if (page == Page.GUIDE) "guide" else "home"
+
+    override val nowPlaying: NowPlaying? get() = null
+
+    override fun onRemote(cmd: RemoteCommand): String? = when (cmd) {
+        is RemoteCommand.Open -> {
+            val c = channels.firstOrNull { it.id == cmd.channel } ?: remote.channels.firstOrNull { it.id == cmd.channel }
+            if (c == null) RemoteErr.UNKNOWN_CHANNEL else { play(c); null }
+        }
+        is RemoteCommand.Play, is RemoteCommand.Pause -> RemoteErr.NOT_PLAYING
+        is RemoteCommand.Stop -> { select(Page.HOME); null }
+        else -> RemoteErr.UNSUPPORTED
+    }
 
     // ---- Rail.Host
 

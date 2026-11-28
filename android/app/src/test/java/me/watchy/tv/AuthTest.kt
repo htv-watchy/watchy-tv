@@ -45,6 +45,8 @@ private class FakeServer : Interceptor {
     }
 
     /** The next request the app sent. Waits for async calls (sign out) up to 5 s. */
+    fun pollNow(): Request? = received.poll()
+
     fun next(): Request = received.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("no request was sent")
 }
 
@@ -92,8 +94,9 @@ private class Harness(
     val server: FakeServer = FakeServer(),
     val prefs: FakePrefs = FakePrefs(),
     val tokens: FakeTokens = FakeTokens(),
+    val remoteKeys: FakeTokens = FakeTokens(),
 ) {
-    val auth = Auth(OkHttpClient.Builder().addInterceptor(server).build(), prefs, { "Test device" }, tokens)
+    val auth = Auth(OkHttpClient.Builder().addInterceptor(server).build(), prefs, { "Test device" }, tokens, remoteKeys)
 
     /** A signed-in v2 session: token, base, secret and feeds. */
     fun signedInSession() {
@@ -269,5 +272,53 @@ class AuthTest {
         assertTrue(isCredentialError(401))
         assertTrue(isCredentialError(403))
         assertFalse(isCredentialError(null))
+    }
+
+    @Test fun AUTH13_remoteKey200_returnsDecodedCredsAndSendsBearerGet() {
+        val h = Harness()
+        h.signedInSession()
+        val key = ByteArray(32) { (it + 1).toByte() }
+        val b64 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(key)
+        h.server.on(api("/api/remote/key"), 200, """{"key":"$b64","key_id":"rk_abcd1234","device_id":"dev_tv1"}""")
+
+        val creds = runBlocking { h.auth.remoteKey() }
+
+        assertTrue(key.contentEquals(creds.key))
+        assertEquals(32, creds.key.size)
+        assertEquals("rk_abcd1234", creds.keyId)
+        assertEquals("dev_tv1", creds.deviceId)
+        val req = h.server.next()
+        assertEquals("GET", req.method)
+        assertEquals(api("/api/remote/key"), req.url.toString())
+        assertEquals("Bearer $TOKEN", req.header("Authorization"))
+        assertTrue(key.contentEquals(h.auth.savedRemoteKey()!!.key))
+    }
+
+    @Test fun AUTH14_remoteKey401_throwsAuthExceptionAndClearsSession() {
+        val h = Harness()
+        h.signedInSession()
+        h.remoteKeys.value = """{"key":"x","key_id":"k","device_id":"d"}"""
+        h.server.on(api("/api/remote/key"), 401, """{"error":"invalid_token"}""")
+
+        assertThrowsType<AuthException> { runBlocking { h.auth.remoteKey() } }
+
+        assertNull(h.tokens.get())
+        assertNull(h.remoteKeys.get())
+        assertNull(h.prefs.getString("secret", null))
+        assertFalse(h.auth.signedIn)
+    }
+
+    @Test fun AUTH15_remoteKeyWithoutTokenOrOn500_throwsApiException() {
+        val v1 = Harness()
+        v1.v1Session()
+        assertThrowsType<ApiException> { runBlocking { v1.auth.remoteKey() } }
+        assertNull(v1.server.pollNow())
+
+        val h = Harness()
+        h.signedInSession()
+        h.server.on(api("/api/remote/key"), 500, """{"error":"boom"}""")
+        assertThrowsType<ApiException> { runBlocking { h.auth.remoteKey() } }
+        assertEquals(TOKEN, h.tokens.get())
+        assertNull(h.auth.savedRemoteKey())
     }
 }

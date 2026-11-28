@@ -43,6 +43,7 @@ internal fun isCredentialError(code: Int?): Boolean = code == 401 || code == 403
 class PlayerActivity : AppCompatActivity() {
     private lateinit var ids: Array<String>
     private lateinit var titles: Array<String>
+    private var roles: Array<String> = emptyArray()
     private var index = 0
     private var player: ExoPlayer? = null
     private lateinit var view: PlayerView
@@ -73,6 +74,7 @@ class PlayerActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ids = intent.getStringArrayExtra("urls") ?: emptyArray()
         titles = intent.getStringArrayExtra("titles") ?: emptyArray()
+        roles = intent.getStringArrayExtra("roles") ?: emptyArray()
         index = intent.getIntExtra("index", 0).coerceIn(0, (ids.size - 1).coerceAtLeast(0))
         if (ids.isEmpty()) { finish(); return }
 
@@ -268,7 +270,9 @@ class PlayerActivity : AppCompatActivity() {
         started = false
         val url = Streams.urlFor(ids[index], format, api.secret)
         val (game, provider) = titles.getOrElse(index) { "" }.split(" · ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        showOsd(game, if (ids.size > 1) "$provider  ·  ${index + 1}/${ids.size}  ·  ▲▼ change stream" else provider)
+        // Figma ice-tv/Player/osd: "Home · Sportsnet West", plus the position when there are several.
+        val feed = roles.getOrNull(index)?.let { "$it · $provider" } ?: provider
+        showOsd(game, if (ids.size > 1) "$feed  ·  ${index + 1}/${ids.size}" else feed)
         spinner.visibility = View.VISIBLE
         player?.run {
             setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8)

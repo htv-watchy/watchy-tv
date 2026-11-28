@@ -136,11 +136,17 @@ Android state lists: `res/color/pill_text.xml` and `glass_text.xml` use `@color/
 | Game tile | `surface` fill, `stroke` border | `focus` ring 6 px (`focus-ring-width`) outside the tile with a 6 px gap (`focus-gap`), zoom 1.04 (`focus-scale`) | n/a | n/a |
 | Text control (top tab, feed chip, settings option, guide cell) | text `text-dim`, fill `surface` (tab: none) | `accent` fill, `on-accent` content (8.51); no ring on an accent fill | `surface-hi` fill, `text`, plus a 4×24 px `accent` bar under the label | `accent` fill, `on-accent` label, and the bar becomes `on-accent` (an accent bar on an accent fill is 1.00) |
 | Primary button | `accent-dim` fill, `text` label (10.51) | `accent` fill, `on-accent` label (8.51) | n/a | n/a |
-| Sign-in field | `bg` fill, `stroke-strong` border (4.39 on bg) | border stays visible, widened or `accent`; the app decides (Figma defines no TV input focus; Tizen has a 4 px accent border today) | n/a | n/a |
-| Sign-in field, error | `error` border and `error` message text | same as focused | n/a | n/a |
+| Sign-in field | `bg` fill, `stroke-strong` 2 px border (4.39 on bg) | `focus` ring 6 px (`focus-ring-width`) outside the field with a 6 px gap (`focus-gap`), no zoom; the border stays `stroke-strong` (2 px). The 4 px accent border Tizen has today is replaced | n/a | n/a |
+| Sign-in field, error | `error` 2 px border and `error` message text | same ring as focused; border stays `error` | n/a | n/a |
+| Secondary button (TV/Secondary button) | `surface-hi` fill, `text` label (13.95) | `accent` fill, `on-accent` label (8.51) | n/a | n/a |
+| Icon button (TV/Icon button) | `surface` fill, `text-dim` icon and label | `accent` fill, `on-accent` content | `surface-hi` fill, `text`, 4×24 px `accent` bar | `accent` fill, `on-accent` content and bar (same rule as Top tab) |
+| Sign-in code panel (17:432, a11y R3) | `surface` panel, no ring | focusable stop: `focus` ring 6 px + 6 px gap outside the panel, no zoom | n/a | n/a |
+| QR tile, expired | `text` tile, `bg` modules | n/a (not a stop) | n/a | n/a; whole tile at 25% opacity (inactive, deliberately low contrast: modules to tile 2.21, tile to panel 2.15, exempt as inactive; the text states the expiry) |
 | LIVE / SOON badge | `live` fill, `on-live` text / `soon` fill, `on-soon` text | no focus | n/a | n/a |
 | OSD panel | `scrim` fill, `text` content; over video, Dark only | n/a | n/a | n/a |
 | Guide now-line | `accent` 3 px line | n/a | n/a | n/a |
+
+TV decision (PM default, passed by a11y): the input focus is the same ring and gap as the game tile, without the zoom. FOLLOW-UP watchy: record the TV input focus rule (ring + gap, no zoom) in docs/design/foundations/tokens.md §5
 
 Disabled is not used on TV. Pressed is not used (remote only, no pointer).
 
@@ -176,11 +182,31 @@ Foreground/background pairs actually bound in the components (Figma sections `Co
 | TV/Sign-in field | text-faint (placeholder) on bg | 5.99 | 4.5 | pass |
 | TV/Sign-in field | stroke-strong border on bg | 4.39 | 3 | pass |
 | TV/Sign-in field Error | error border on bg | 5.93 | 3 | pass |
-| TV/Sign-in field Focused | focus outline on bg | 17.35 | 3 | pass |
+| TV/Sign-in field Focused | focus ring on bg (ring outside, 6 px + 6 px gap) | 17.35 | 3 | pass |
+| TV/Sign-in field Focused | focus ring on `surface` (password panel) | 15.81 | 3 | pass |
 | TV/Error message | error text on bg | 5.93 | 4.5 | pass |
 | TV/Error message | error icon on bg | 5.93 | 3 | pass |
 | TV/Guide now-line | accent on bg | 8.61 | 3 | pass |
 | TV/Icon button Rest | text-dim (icon, label) on surface | 8.03 | 4.5 | pass |
+| TV/Sign-in/code 17:428 | QR modules `bg` on `text` tile (TV is Dark only, so the tile is light on purpose) | 17.35 | 3 | pass |
+| TV/Sign-in/code | link `accent` on `surface` | 7.85 | 4.5 | pass |
+| TV/Sign-in/code | code `text` on `surface-hi` box | 13.95 | 4.5 | pass |
+| TV/Sign-in/code | status "Waiting for approval…" `text-dim` on `surface` | 8.03 | 4.5 | pass |
+| TV/Sign-in/code | expiry `text-faint` on `surface` | 5.46 | 4.5 | pass |
+| TV/Sign-in/code-expired 17:451 | expired code `text-faint` on `surface-hi` | 4.82 | 4.5 | pass |
+| TV/Sign-in/code-expired | "This code has expired" `text` on `surface`; hint `text-dim` on `surface` | 15.81 / 8.03 | 4.5 | pass |
+| TV/Sign-in/code-expired | QR at 25% opacity, modules vs tile / tile vs panel | 2.21 / 2.15 | n/a | n/a (inactive, deliberate; state carried by text) |
+| TV/Sign-in/approved 17:480 | check icon `accent` on `surface` | 7.85 | 3 | pass |
+| TV/Sign-in/approved | check icon `accent` on `bg` (panel edge) | 8.61 | 3 | pass |
+| TV/Sign-in/approved | "Approved on your phone" `text` on `surface`; "Signing in…" `text-dim` on `surface` | 15.81 / 8.03 | 4.5 | pass |
+| Sign-in frames | eyebrow / `text-faint` on `bg` | 5.99 | 4.5 | pass |
+| TV/Secondary button Rest | `text` on `surface-hi` | 13.95 | 4.5 | pass |
+| TV/Secondary button Rest | `surface-hi` fill vs `bg` (edge, label carries name) | 1.24 | 3 | fail, accepted (see note) |
+| TV/Secondary button Rest | `surface-hi` fill vs `surface` (edge, on the Update dialog) | 1.13 | 3 | fail, accepted (see note) |
+| TV/Secondary button Focused | `on-accent` on `accent` | 8.51 | 4.5 | pass |
+| TV/Icon button Selected | `text` on `surface-hi`; `accent` bar on `surface-hi` | 13.95 / 6.92 | 4.5 / 3 | pass |
+| TV/Icon button Selected+Focused | `on-accent` content and bar on `accent` | 8.51 | 4.5 / 3 | pass |
+| Sign-in code panel Focused | `focus` ring on `bg` / on `surface` | 17.35 / 15.81 | 3 | pass |
 | Brand/Wordmark, TV banner | text on bg | 17.35 | 3 | pass |
 | Brand/App icon | accent on bg | 8.61 | 3 | pass |
 | Brand section labels | text-dim on surface | 8.03 | 4.5 | pass |
@@ -189,12 +215,21 @@ Foreground/background pairs actually bound in the components (Figma sections `Co
 | TV/OSD panel | text on scrim over black video | 18.01 | 4.5 | pass |
 | TV/OSD panel | live badge fill on scrim over black | 6.15 | 3 | pass |
 
-Note: the one fail is the resting primary button fill edge (`accent-dim` vs `bg`, 1.65), accepted in §3: the `text` label (10.51) carries the name, so WCAG 1.4.11 does not require the edge. No other pair fails. The only unbound paint is the transparent stop (alpha 0) of the `Scrim` gradient on TV/Game tile (7:13, 7:21), an allowed exception; its opaque stop is bound to `scrim`.
+Note: the fails are the resting button fill edges (primary `accent-dim` vs `bg` 1.65; secondary `surface-hi` vs `bg` 1.24 and vs `surface` 1.13), accepted as in §3: the label (`text` on the fill, 10.51 and 13.95) carries the name, so WCAG 1.4.11 does not require the edge. No other pair fails. The failed-sign-in frame (review #1) does not exist yet; its pairs are not measured (expected `error` icon and text on `surface` 5.40, Primary Focused 8.51). The only unbound paint is the transparent stop (alpha 0) of the `Scrim` gradient on TV/Game tile (7:13, 7:21), an allowed exception; its opaque stop is bound to `scrim`.
 
 Binding rules checked (R1): every text, icon, avatar ring and bar on an `accent` fill is `on-accent`; Guide cell Now is `accent-dim` + `text`; selected bar `accent`, `on-accent` when focused; field Error border `error`; badges `on-live`/`on-soon`; OSD text `text` on `scrim` only. No `Primitives` variable is bound to any layer.
 
 ## 7 Findings
 
 - CONFLICT: none. Figma values equal `watchy.tokens.json` for every role and focus value.
-- PRODUCT DECISION (inherited, not new): the sign-in field focus treatment and `glass_sub.xml`'s focused `#4A5260` have no Ice role; they stay as today until the app follow-up. Raised by the Tizen notes in `../watchy/tokens/README.md`.
+- DECIDED (review #4): the sign-in field focus is a 6 px `focus` ring outside with a 6 px gap, no zoom; border stays `stroke-strong` (`error` in Error). FOLLOW-UP watchy: record the TV input focus rule (ring + gap, no zoom) in docs/design/foundations/tokens.md §5
+- PRODUCT DECISION (inherited): `glass_sub.xml`'s focused `#4A5260` has no Ice role; it stays as today until the app follow-up.
 - Variable `description` on `gray/950-a60` is set to "gray/950 at alpha 0.60"; other primitives have an empty description, as in the Watchy file.
+
+## 8 Build notes (for the code phase; no code now)
+
+- Tizen 2.4 has no CSS custom properties: write the §4 literal hex values (`rgba(10,15,22,.6)` for `scrim`), never `var(--x)`.
+- The focus ring is an overlay with a transparent gap, not `outline` (square on Tizen 2.4, ignores `border-radius`) and not a border (it would move layout and fill the gap). Tizen: absolutely positioned `::after` at -12 px (6 gap + 6 ring), 6 px border, radius of the element + 12. Android: foreground drawable or sibling view, parents `clipChildren=false`. Keep 12 px free around every ring; the field and code panel ring has no zoom, the tile adds 1.04.
+- Scale the Rest values by 1.04 for the tile zoom; do not copy the pre-scaled Focused numbers from Figma.
+- The tile `Scrim` gradient has one transparent stop: write it as `rgba(10,15,22,0)`, not `transparent` (WebKit fades through grey), with `-webkit-linear-gradient`.
+- Expired QR is plain `opacity: .25` on the tile (no filter).

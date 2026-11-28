@@ -107,13 +107,12 @@
     ' </div>',
     ' <div id="guide" class="view hidden">',
     '  <div id="g-detail"><div id="g-title"></div><div id="g-meta"></div></div>',
-    '  <div id="g-head"><div class="g-label-head">TODAY</div><div id="g-times"></div></div>',
+    '  <div id="g-head"><div class="g-label-head">CHANNEL</div><div id="g-times"></div></div>',
     '  <div id="g-body"><div id="g-rows"></div></div>',
     '  <div class="empty msg" id="guide-empty"></div>',
     ' </div>',
     ' <div id="settings" class="view hidden">',
-    '  <div class="page-title">Settings</div>',
-    '  <div id="s-body"><div class="s-sec">STREAM FORMAT</div>',
+    '  <div id="s-body"><div class="s-sec">PLAYBACK</div><div class="s-title">Stream format</div>',
     '   <div id="s-formats"><div class="opt f" id="fmt-auto" data-key="fmt-auto">Auto</div><div class="opt f" id="fmt-fmp4" data-key="fmt-fmp4">fMP4</div><div class="opt f" id="fmt-ts" data-key="fmt-ts">MPEG-TS</div></div>',
     '   <div id="s-hint"></div><div id="s-device"></div></div>',
     ' </div>',
@@ -145,14 +144,14 @@
     ' </div>',
     ' <div id="si-pass" class="hidden">',
     '  <div class="si-back">‹ Back   Use a code instead</div>',
-    '  <div class="pw-panel"><div class="si-h2">Sign in with password</div>',
+    '  <div class="pw-panel"><div class="wordmark pw-word">watchy</div><div class="si-h2">Sign in with password</div>',
     '   <input id="user" class="field f" data-key="user" type="text" autocomplete="off" spellcheck="false" placeholder="Username">',
     '   <input id="key" class="field f" data-key="key" type="password" autocomplete="off" placeholder="Password">',
     '   <div id="pw-err" class="hidden"><i data-ic="warn" data-sz="28"></i><span id="pw-err-t"></span></div>',
     '   <div id="pw-go" class="btn pri f" data-key="pw-go">Sign in</div></div>',
     ' </div>',
     '</div>',
-    '<div id="picker" class="hidden"><div class="scrim"></div><div id="pk-wrap"><div id="pk-panel"><div class="pk-title">Choose a broadcast</div>',
+    '<div id="picker" class="hidden"><div class="scrim"></div><div id="pk-wrap"><div id="pk-panel"><div class="pk-title">Choose a broadcast</div><div id="pk-sub"></div>',
     '<div id="pk-vp"><div id="pk-list"></div></div></div><div id="pk-hint">Back to close</div></div></div>',
     '<div id="dialog" class="hidden"><div class="scrim"></div><div id="dlg-panel"><div id="dlg-title"></div><div id="dlg-body"></div>',
     '<div id="dlg-a" class="btn f" data-key="dlg-a"></div><div id="dlg-b" class="btn f" data-key="dlg-b"></div></div></div>'
@@ -810,10 +809,14 @@
       if (!/feed/i.test(m[1])) lang = m[1].charAt(0).toUpperCase() + m[1].slice(1);
       name = trim(name.slice(0, m.index));
     }
-    return { name: name || c.provider, sub: (r === 0 ? "Home" : r === 1 ? "Away" : "Other") + (lang ? SEP + lang : "") };
+    var rl = r === 0 ? "Home" : r === 1 ? "Away" : "Other";
+    return { name: name || c.provider, role: rl, lang: lang, sub: rl + (lang ? SEP + lang : "") };
   }
+  // "Home · Sportsnet West", "Away · ESPN+ · French": guide channels and the player OSD.
+  function feedLine(c) { var f = feedInfo(c); return f.role + SEP + f.name + (f.lang ? SEP + f.lang : ""); }
   function openPicker(g) {
     var list = $("pk-list");
+    setText($("pk-sub"), heroTitle(g));
     list.innerHTML = "";
     pkScroll = 0;
     tx(list, "translateY(0)");
@@ -824,7 +827,7 @@
       txt.appendChild(el("div", "name", info.name));
       txt.appendChild(el("div", "sub", info.sub));
       row.appendChild(txt);
-      if (k === 0) { row.appendChild(el("span", "tag", "RECOMMENDED")); addClass(row, "tagged"); }
+      if (k === 0) { row.appendChild(el("span", "tag", "Recommended")); addClass(row, "tagged"); }
       row.onenter = function () { closePicker(); play(c); };
       row.onfocusin2 = function () {
         if (k < pkScroll) pkScroll = k; else if (k > pkScroll + 3) pkScroll = k - 3;
@@ -894,7 +897,7 @@
     var label = el("div", "g-label");
     label.appendChild(avatar(c.provider));
     label.appendChild(el("div", "g", c.game));
-    label.appendChild(el("div", "p", c.provider));
+    label.appendChild(el("div", "p", feedLine(c)));
     row.appendChild(label);
     var line = el("div", "g-line"), now = Date.now();
     if (now >= from && now <= from + SPAN) { var nl = el("div", "nowline"); nl.style.left = x(now) + "px"; line.appendChild(nl); }
@@ -906,9 +909,18 @@
       cell.style.left = x(s) + "px";
       cell.style.width = Math.max(0, x(e) - x(s) - 8) + "px";
       cell.appendChild(el("div", "t", p ? p.t.split(SEP)[0] : c.game));
-      cell.appendChild(el("div", "m", !p ? "Live stream" : p.soon ? "Starting soon" : fmtTime(p.s) + " – " + fmtTime(p.e)));
+      var isNow = p && !p.soon && now >= p.s && now <= p.e;
+      cell.appendChild(el("div", "m", !p ? "Live stream" : p.soon ? "Starting soon" : (isNow ? "Live" + SEP : "") + fmtTime(p.s) + " – " + fmtTime(p.e)));
       cell.onenter = function () { play(c); };
       cell.onfocusin2 = function () { detail(c, p); scrollGuide(n); };
+      // Left/Right stay in this channel's row; Left from its first cell opens the rail.
+      cell.onmove = function (d) {
+        if (d !== KEY.LEFT && d !== KEY.RIGHT) return false;
+        var sib = d === KEY.LEFT ? cell.previousSibling : cell.nextSibling;
+        while (sib && !hasClass(sib, "prog")) sib = d === KEY.LEFT ? sib.previousSibling : sib.nextSibling;
+        if (sib) setFocus(sib); else if (d === KEY.LEFT) openRail();
+        return true;
+      };
       line.appendChild(cell);
     })(blocks[i], i);
     row.appendChild(line);
@@ -917,10 +929,9 @@
 
   function detail(c, p) {
     setText($("g-title"), p ? p.t.split(SEP)[0] : c.game);
-    var m = c.provider;
-    if (p) {
-      m += SEP + fmtTime(p.s) + " – " + fmtTime(p.e) + SEP + (p.soon || Date.now() < p.s ? "Starting soon" : "Live");
-    }
+    var f = feedInfo(c), g = { title: c.game, away: c.away, home: c.home };
+    var m = f.role + SEP + f.name + (f.lang ? SEP + f.lang : "") + SEP + heroTitle(g);
+    if (p) m += ", " + fmtTime(p.s) + " – " + fmtTime(p.e) + (p.soon || Date.now() < p.s ? SEP + "Starting soon" : "");
     var meta = $("g-meta");
     setText(meta, m);
     if (p && p.d) { meta.appendChild(el("br")); meta.appendChild(document.createTextNode(p.d)); }
@@ -1030,8 +1041,8 @@
       o.className = "opt f" + (k === cur ? " sel" : "") + (focused === o ? " focus" : "");
     }
     setText($("s-hint"), HINTS[cur]);
-    setText($("s-device"), "This TV: Tizen " + (tizenVer ? tizenVer.toFixed(1) : "version unknown") +
-      SEP + "Auto starts with " + FORMATS[preferredFormat(tizenVer)]);
+    setText($("s-device"), deviceInfo().name + SEP + "Tizen " + (tizenVer ? tizenVer.toFixed(1) : "version unknown") +
+      SEP + "Watchy " + (window.WATCHY_RUNNING || CFG.version || "0.0.0"));
   }
   for (var fk in FORMATS) if (FORMATS.hasOwnProperty(fk)) (function (k) {
     $("fmt-" + k).onenter = function () { store("watchy.format", k); renderSettings(); };
@@ -1312,7 +1323,7 @@
     var myGen = ++gen, url = urlOf(c);
     if (!retry) started = false;
     if (!retry) {
-    osd(c.game, c.provider + (queue.length > 1 ? "  ·  " + (qi + 1) + "/" + queue.length + "  ·  ▲▼ change stream" : ""), false);
+    osd(c.game, feedLine(c), false);
     }
     $("spinner").style.display = "";
     if (av) {

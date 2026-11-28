@@ -4,6 +4,11 @@ plugins {
     id("app.cash.paparazzi")
 }
 
+// Release builds pass -PappVersion=2.0.0 (from the git tag); local builds are 0.0.0.
+val appVersion = ((project.findProperty("appVersion") as String?) ?: "0.0.0").trimStart('v')
+val baseVersionCode = (appVersion.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0))
+    .let { maxOf(1, it[0] * 10000 + it[1] * 100 + it[2]) }
+
 android {
     namespace = "me.watchy.tv"
     compileSdk = 35
@@ -12,11 +17,8 @@ android {
         applicationId = "me.watchy.tv"
         minSdk = 23
         targetSdk = 35
-        // Release builds pass -PappVersion=2.0.0 (from the git tag); local builds are 0.0.0-dev.
-        val ver = ((project.findProperty("appVersion") as String?) ?: "0.0.0").trimStart('v')
-        val nums = ver.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
-        versionCode = maxOf(1, nums[0] * 10000 + nums[1] * 100 + nums[2])
-        versionName = ver
+        versionCode = baseVersionCode
+        versionName = appVersion
         // Where the app signs in and where it looks for updates. No key is built in.
         // AUTH_ORIGIN: sign-in v2 (device code, password, refresh, sign out). AUTH_URL: the v1 fallback.
         val authOrigin = ((project.findProperty("authOrigin") as String?) ?: "https://key.zuxi.me").trimEnd('/')
@@ -67,10 +69,19 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Google Play's automatic protection needs minSdk 24, so the Play build starts at 24.
-// The GitHub APK (release) stays at 23 so older TVs can still sideload it.
+// Google Play build. The GitHub APK (release) keeps me.watchy.tv, minSdk 23 and plain version codes.
+// - minSdk 24: Play's automatic protection needs it.
+// - applicationId tech.fenna.watchy: the TV app ships in the same Play listing as the phone app
+//   (Android TV form factor track), so it must use the listing's package name.
+// - versionCode + PLAY_TV_VERSION_OFFSET: one package means one versionCode space shared with the
+//   phone app, so the TV codes live in their own range far above the phone's (2.0.1 -> 1000020001).
+val playTvVersionOffset = 1_000_000_000
 androidComponents {
     beforeVariants(selector().withBuildType("play")) { it.minSdk = 24 }
+    onVariants(selector().withBuildType("play")) { variant ->
+        variant.applicationId.set("tech.fenna.watchy")
+        variant.outputs.forEach { it.versionCode.set(baseVersionCode + playTvVersionOffset) }
+    }
 }
 
 dependencies {

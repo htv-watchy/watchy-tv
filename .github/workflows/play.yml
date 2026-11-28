@@ -1,0 +1,129 @@
+# Builds the signed Android TV app bundle (.aab) for Google Play and uploads it to a testing track.
+#
+#   Actions tab -> "Google Play (Android TV)" -> Run workflow (version, track).
+#   The .aab is always saved as the "play-bundle" artifact on the run, so it can be uploaded by hand
+#   (needed once: Google Play's API can't create the app or its first release).
+#
+# This is the "play" build type: same code and key as the GitHub APK, minus the GitHub self-updater
+# and the REQUEST_INSTALL_PACKAGES permission (Play policy), and offered to TVs only.
+# The GitHub release (APK + Tizen .wgt) is tv.yml. Setup steps: docs/releasing.md.
+#
+# Repository secrets:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON   the service account's JSON key, pasted as is (not base64)
+name: Google Play (Android TV)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (e.g. 2.0.0). Each upload needs a higher version than the last one on Play."
+        required: true
+        default: "2.0.0"
+      track:
+        description: "Play track"
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      status:
+        description: "Release status. Use draft while the app has never been published on any track."
+        type: choice
+        options: [completed, draft]
+        default: completed
+      upload:
+        description: "Upload to Google Play (off: only build the .aab artifact)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  play:
+    name: Android TV (.aab) to Google Play
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. Play needs every upload signed with the same upload key."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          # Say exactly which signing secret is wrong instead of Gradle's generic "keystore password was incorrect".
+          f="$RUNNER_TEMP/release.jks"; alias="${ANDROID_KEY_ALIAS:-watchy}"
+          if ! out="$(keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD 2>&1)"; then
+            trimmed="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            if [ "$trimmed" != "$ANDROID_KEYSTORE_PASSWORD" ] && SP="$trimmed" keytool -list -keystore "$f" -storepass:env SP >/dev/null 2>&1; then
+              echo "::error::ANDROID_KEYSTORE_PASSWORD has extra spaces or a newline. Re-enter it without them."
+            elif ! printf '%s' "$out" | grep -qi "password"; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 does not decode to a keystore (re-encode it with: base64 -i release.jks | pbcopy)"
+            else
+              echo "::error::ANDROID_KEYSTORE_PASSWORD does not open the keystore in ANDROID_KEYSTORE_BASE64."
+            fi
+            exit 1
+          fi
+          if ! keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$alias" >/dev/null 2>&1; then
+            echo "::error::ANDROID_KEY_ALIAS \"$alias\" is not in the keystore. Aliases in it:"
+            keytool -list -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD | grep -iE "PrivateKeyEntry" | cut -d, -f1 || true
+            exit 1
+          fi
+          echo "Keystore, password and alias \"$alias\" OK"
+          keytool -list -v -keystore "$f" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$alias" | grep -E "SHA256:" | sed 's/^/  certificate /' || true
+      - name: Build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundlePlay -PappVersion="$VERSION"
+          mkdir -p ../dist
+          cp app/build/outputs/bundle/play/app-play.aab "../dist/Watchy-$VERSION-androidtv-play.aab"
+          # Show which key signed it, so it can be checked against Play Console -> App integrity.
+          keytool -printcert -jarfile "../dist/Watchy-$VERSION-androidtv-play.aab" | grep -E "Owner|SHA256:" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-bundle
+          path: dist/*.aab
+      - name: Check service account
+        if: inputs.upload
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set. Paste the service account's JSON key as the secret."
+            exit 1
+          fi
+          echo "$SA" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("type")=="service_account" and d.get("client_email"); print("service account:", d["client_email"])' \
+            || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not a service account JSON key (paste the raw file, not base64)."; exit 1; }
+      - name: Upload to Google Play (${{ inputs.track }})
+        if: inputs.upload
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: me.watchy.tv
+          releaseFiles: dist/*.aab
+          releaseName: ${{ inputs.version }}
+          track: ${{ inputs.track }}
+          status: ${{ inputs.status }}

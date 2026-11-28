@@ -34,8 +34,10 @@ android {
         if (ks != null) create("release") {
             storeFile = file(ks)
             storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "watchy"
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            // An unset GitHub secret arrives as "", so treat empty like missing.
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotEmpty() } ?: "watchy"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotEmpty() }
+                ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
         }
     }
 
@@ -48,6 +50,14 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // Google Play build (bundlePlay -> .aab). Same key and code as release, but Play forbids
+        // self-updates from outside Play: an empty UPDATE_REPO turns Updater off, and
+        // src/play/AndroidManifest.xml drops REQUEST_INSTALL_PACKAGES and makes leanback required (TV only).
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("String", "UPDATE_REPO", "\"\"")
         }
     }
     compileOptions {

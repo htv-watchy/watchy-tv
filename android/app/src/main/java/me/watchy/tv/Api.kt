@@ -24,7 +24,7 @@ class Api(ctx: Context) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
-    val auth = Auth(ctx.applicationContext, http, prefs)
+    val auth = Auth(http, prefs, { Auth.deviceName(ctx.applicationContext) })
 
     val base: String get() = (prefs.getString("base", null) ?: "").trimEnd('/')
     val secret: String get() = prefs.getString("secret", "") ?: ""

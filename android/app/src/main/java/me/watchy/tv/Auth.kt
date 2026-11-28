@@ -37,11 +37,16 @@ enum class PollResult { PENDING, SLOW_DOWN, EXPIRED, DENIED, APPROVED, ERROR }
  * SharedPreferences `watchy` under `token_enc`. Never logged. If the keystore fails, the
  * token lives in memory only for this run.
  */
-internal class TokenStore(private val prefs: SharedPreferences) {
+internal interface TokenVault {
+    fun get(): String?
+    fun set(token: String?)
+}
+
+internal class TokenStore(private val prefs: SharedPreferences) : TokenVault {
     private var cached: String? = null
     private var loaded = false
 
-    fun get(): String? {
+    override fun get(): String? {
         if (!loaded) {
             loaded = true
             cached = prefs.getString(KEY, null)?.let { runCatching { decrypt(it) }.getOrNull() }
@@ -49,7 +54,7 @@ internal class TokenStore(private val prefs: SharedPreferences) {
         return cached
     }
 
-    fun set(token: String?) {
+    override fun set(token: String?) {
         cached = token
         loaded = true
         val enc = token?.let { runCatching { encrypt(it) }.getOrNull() }
@@ -102,8 +107,12 @@ internal class TokenStore(private val prefs: SharedPreferences) {
  * Session prefs (`watchy`): token_enc, base, secret, username, feed_playlist, feed_guide;
  * `password` only for a v1 session that hasn't been upgraded yet.
  */
-class Auth(private val ctx: Context, private val http: OkHttpClient, private val prefs: SharedPreferences) {
-    private val tokens = TokenStore(prefs)
+class Auth internal constructor(
+    private val http: OkHttpClient,
+    private val prefs: SharedPreferences,
+    private val deviceName: () -> String,
+    private val tokens: TokenVault = TokenStore(prefs),
+) {
     private val origin get() = BuildConfig.AUTH_ORIGIN.trimEnd('/')
     private val jsonType = "application/json".toMediaType()
 
@@ -113,7 +122,7 @@ class Auth(private val ctx: Context, private val http: OkHttpClient, private val
     }
 
     fun device(): JSONObject = JSONObject()
-        .put("kind", "tv").put("name", deviceName(ctx)).put("platform", "androidtv").put("version", BuildConfig.VERSION_NAME)
+        .put("kind", "tv").put("name", deviceName()).put("platform", "androidtv").put("version", BuildConfig.VERSION_NAME)
 
     private class Resp(val code: Int, val json: JSONObject?) {
         val error: String? get() = json?.optString("error")?.ifEmpty { null }

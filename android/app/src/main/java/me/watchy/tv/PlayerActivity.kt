@@ -32,6 +32,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Only 401/403 on a stream mean the credentials failed (re-auth once). A 404 never does:
+ * it's a missing playlist or segment, and never signs anyone out.
+ */
+internal fun isCredentialError(code: Int?): Boolean = code == 401 || code == 403
+
 /** Full-screen live player. Up/Down (or CH+/CH−) flips between streams. */
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
@@ -127,7 +133,7 @@ class PlayerActivity : AppCompatActivity() {
         val playlist = isPlaylistRequest(error)
         // Credentials: one re-auth per stable session, then surface it (no refresh loop).
         // Only 401/403 mean that. A 404 on index.m3u8 never signs anyone out.
-        if (code == 401 || code == 403) { if (authTried) showFailure(error) else reauth(); return }
+        if (isCredentialError(code)) { if (authTried) showFailure(error) else reauth(); return }
         if (shouldFallBack(error, code, playlist)) { fallBack(error, code); return }
         // Forced MPEG-TS: index.m3u8 404s while the channel's source has more than one audio
         // track. Two quick retries (a muxer restart also 404s briefly), then say so.

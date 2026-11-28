@@ -13,6 +13,7 @@ The release asset names are a contract with the self-updaters (`Updater.kt` take
 `./gradlew bundlePlay -PappVersion=X.Y.Z` is the release build with three differences, because Play doesn't allow apps to update themselves from outside Play:
 - `UPDATE_REPO` is empty, so `Updater` never checks GitHub;
 - `src/play/AndroidManifest.xml` removes `REQUEST_INSTALL_PACKAGES`;
+- minSdk is 24 (Play automatic protection needs it); the GitHub APK stays at 23 for older TVs;
 - `android.software.leanback` is `required="true"`, so Play offers it only to TVs. The banner (`drawable-xhdpi/banner.png`) and `LEANBACK_LAUNCHER` come from the main manifest.
 
 PR CI builds `bundlePlay` and fails if the bundle still asks for `REQUEST_INSTALL_PACKAGES`.

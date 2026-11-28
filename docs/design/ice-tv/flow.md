@@ -8,7 +8,7 @@ Section `Components` ([https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watch
 
 - [TV/Game tile](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-25): Rest, Focused. Home tile 704×396; focus = 6 px `focus` ring, 6 px gap, 1.04 zoom.
 - [TV/Top tab](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-14): Rest, Selected, Focused, Selected+Focused. Top bar navigation pill.
-- [TV/Feed chip](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-41): Rest, Selected, Focused, Selected+Focused. Home feed/commentary picker (no zoom).
+- [TV/Feed chip](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-41): Rest, Selected, Focused, Selected+Focused. Home feed/commentary picker (no zoom). Avatar is a true 72×72 circle in every variant; the chip hugs its content (about 32 px wider than before).
 - [TV/Guide cell](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-51): Rest, Now, Focused. Programme cell in the EPG.
 - [TV/Settings option](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-62): Rest, Selected, Focused, Selected+Focused. Settings choice pill.
 - [TV/Primary button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-67): Rest, Focused. Sign-in and dialog action, 640×100.
@@ -17,7 +17,10 @@ Section `Components` ([https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watch
 - [TV/Badge](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=7-8): Live, Soon. Status badge on tiles and OSD.
 - [TV/OSD panel](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-111): single component. Player info panel on `scrim`.
 - [TV/Guide now-line](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-110): single component. 3 px current-time line.
-- [TV/Icon button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-139): Settings/Sign out × Rest, Focused. Top bar icon buttons.
+- [TV/Icon button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=8-139): Settings/Sign out × Rest, Focused, Selected, Selected+Focused. Top bar icon buttons; Selected = `surface-hi` + `text` + 4×24 `accent` bar, Selected+Focused = `accent` + `on-accent` + `on-accent` bar (same rule as TV/Top tab).
+- [TV/Secondary button](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-345): Rest, Focused. 640×100 like the primary; Rest = `surface-hi` fill + `text` label, Focused = `accent` + `on-accent`. Used for "Later".
+- [TV/Top bar](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-415): property `Current` = Home, Guide, Settings (variants [15:377](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-377), [15:388](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-388), [15:399](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-399)). Wordmark, tabs (current one Selected), clock, Settings and Sign out buttons (Settings is Selected on the Settings variant). Instanced at 96,44 on Home (both frames), Guide, Settings and the Update background; tab and button clicks are wired on the instances.
+- [TV/Guide label](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=15-604): single component, 560×86. Avatar (72×72 circle, initials centred), game title, programme line; override the three texts. Instanced once per Guide row at x=96.
 
 ## Brand
 
@@ -33,14 +36,14 @@ Section `Brand` ([6:2](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watch
 
 Section `ice-tv` on page `Screens` ([11:98](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-98)), 1920×1080 frames left to right in this order. Layout, type and positions are today's (`tizen/css/style.css`); only color, focus and brand changed. Each frame has exactly one focused element.
 
-- [ice-tv/Setup/rest](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-99): Sign-in panel, Username field Focused, Sign in at rest.
-- [ice-tv/Setup/error](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-100): Access key field in Error, "Wrong username or access key", Sign in Focused.
-- [ice-tv/Home/tile-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101): Top bar, hero tile Focused with LIVE, info column and feed chips (Home chip Selected), "Starting soon" row with SOON.
+- [ice-tv/Setup/rest](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-99): Sign-in panel, Username field Focused, Sign in at rest. Second field is labelled "Password" (as in today's apps).
+- [ice-tv/Setup/error](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-100): Password field in Error, "Wrong username or password", Password field Error+Focused (focus follows the failed field; Sign in at rest).
+- [ice-tv/Home/tile-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101): Top bar, hero tile Focused with LIVE, eyebrow "LIVE NOW", info column and feed chips (Home chip Selected), eyebrow "STARTING SOON" with the SOON tile row. Eyebrows: IBM Plex Sans Medium 24, letter-spacing 3, `text-faint`, above each title.
 - [ice-tv/Home/feed-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-102): Same as above with the Home feed chip Selected+Focused and the tile at rest.
-- [ice-tv/Guide/cell-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-103): Guide tab Selected, detail header, 3 h axis in 30 min slots, five feed rows, Now cells, one cell Focused, now-line.
-- [ice-tv/Settings/option-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-104): Stream format options: Auto Selected, fMP4 Focused, MPEG-TS at rest, hint and device line.
+- [ice-tv/Guide/cell-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-103): Guide tab Selected, detail header, 3 h axis in 30 min slots, five feed rows (TV/Guide label), Now cells, one cell Focused, now-line. The now-line sits behind the cells, so it shows only in the header and the row gaps, never across cell text.
+- [ice-tv/Settings/option-focused](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-104): Stream format options: Auto Selected, fMP4 Focused, MPEG-TS at rest, hint and device line. Top bar shows the Settings icon button Selected.
 - [ice-tv/Player/osd](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-105): Full-bleed video placeholder with the OSD panel (LIVE, title, feed) on `scrim`.
-- [ice-tv/Update/dialog](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-106): Home behind a `scrim` overlay, centred `surface` dialog, Update Focused, Later at rest.
+- [ice-tv/Update/dialog](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-106): Home behind a `scrim` overlay, centred `surface` dialog, Update Focused, Later at rest (TV/Secondary button).
 
 Prototype start (Setup/rest, flow `ice-tv: Sign in to Home`): https://www.figma.com/proto/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-99&starting-point-node-id=11-99
 
@@ -70,6 +73,17 @@ Update/dialog has no inbound link: it is a system dialog shown over Home on star
 
 ## Requests
 
-- REQUEST canvas-designer: promote to component: Top bar (wordmark, tabs, clock, icon buttons; repeated in Home, Guide, Settings), Guide feed label (avatar + game + programme), Feed avatar, Update dialog panel.
-- REQUEST canvas-designer: a secondary (outline or `surface-hi`) button variant for "Later"; today it is TV/Primary button at rest.
-- REQUEST canvas-designer: a Selected state for TV/Icon button, so the Settings screen can mark its entry point.
+Closed in A5.3:
+- R1 (Guide now-line over cell text): closed. Line moved behind the cells (z-order), still `accent` 3 px.
+- R2 (Home row headings): closed. Eyebrows "LIVE NOW" and "STARTING SOON" restored on 11:101, 11:102 and the Home background of 11:106. The tiles did not move.
+- N1 (oval feed avatars): closed. 72×72 circle in every TV/Feed chip variant; chips grow and still fit in the row (Home chip row ends at x=1712).
+- N2 (focus after failed sign-in): closed. Setup/error shows the Password field Error+Focused, Sign in at rest.
+- N5 and the secondary button request: closed. TV/Secondary button, used for Later.
+- Icon button Selected request: closed. Selected and Selected+Focused added; Settings uses Selected on the Settings screen.
+- Promote to component: closed for Top bar (TV/Top bar) and Guide feed label (TV/Guide label).
+- Copy: the second field reads "Password" and the error "Wrong username or password" (today's apps).
+
+Open:
+- REQUEST a11y-designer: the locked notes in 11:99 and 11:100 and `a11y.md` still say "Access key" (name, error text, "Access key field, invalid" pill); rename to "Password" and update the Setup error announcement. Also the Setup/error focus order now starts at Password after a failed sign-in, and the pills on 11:101/11:102 do not cover the new eyebrows (headings, level 2).
+- REQUEST canvas-designer (later): promote Feed avatar and Update dialog panel to components (not part of A5.3).
+- REQUEST ui-layout-engineer: Feed chips are 32 px wider; the Home feed row (Feed chips frames 11:178, 11:201) fits at 1920 px but builders should check the longest feed names.

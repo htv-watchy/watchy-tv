@@ -221,11 +221,11 @@ test("close 1006: reconnect scheduled after ~1 s, then a new socket", function (
   assert.strictEqual(app.sockets[1].url, RELAY);
 });
 
-test("close 4409: no reconnect; 4429: reconnect after 60 s", function () {
+test("close 4409 and 4429: reconnect after 60 s", function () {
   var a = ready();
   a.timers.length = 0;
   a.ws.drop(4409);
-  assert.strictEqual(retryMs(a), 0);
+  assert.strictEqual(retryMs(a), 60000);
   var b = ready();
   b.timers.length = 0;
   b.ws.drop(4429);

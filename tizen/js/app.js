@@ -229,6 +229,7 @@
     var f = j.feeds || {};
     store("watchy.playlist", f.playlist || null);
     store("watchy.guide", f.guide || null);
+    if (mode === "app" && rc) rcStart();   // a v1 install that just got a token starts the remote
   }
 
   // v1: POST {AUTH_URL} {username,password} -> {base,secret}. Unchanged old path. cb(err, isAuthError)
@@ -1413,7 +1414,9 @@
   var RELAY_URL = CFG.relay || ORIGIN.replace(/^http/, "ws") + "/api/remote/ws";
   var RC_BACKOFF = [1, 2, 5, 10, 30, 60];
   var rc = { gen: 0, ws: null, ready: false, id: null, retry: 0, timer: null, pubT: null, beat: null,
-    sig: "", toasted: false, volTried: false, toastT: null };
+    sig: "", toasted: false, volTried: false, toastT: null,
+    pubAt: 0, pubForce: false, tok: 15, tokAt: 0, acks: [], ackT: null };
+  var RC_RATE = 15;   // outbound frames/s (token bucket); the relay closes 4429 above 20/s
 
   function rcStart() {
     if (!window.WebSocket || mode !== "app" || !token() || rc.ws) return;
@@ -1428,9 +1431,9 @@
 
   function rcStop() {
     rc.gen++;
-    clearTimeout(rc.timer); clearTimeout(rc.pubT); clearInterval(rc.beat);
-    rc.timer = rc.pubT = rc.beat = null;
-    rc.ready = false; rc.sig = "";
+    clearTimeout(rc.timer); clearTimeout(rc.pubT); clearTimeout(rc.ackT); clearInterval(rc.beat);
+    rc.timer = rc.pubT = rc.ackT = rc.beat = null;
+    rc.ready = false; rc.sig = ""; rc.pubForce = false; rc.acks = [];
     var w = rc.ws;
     rc.ws = null;
     if (w) { try { w.onopen = w.onmessage = w.onclose = w.onerror = null; w.close(); } catch (e) {} }
@@ -1454,15 +1457,15 @@
   }
 
   function rcClosed(code) {
-    rc.ws = null; rc.ready = false; rc.sig = "";
-    clearInterval(rc.beat); rc.beat = null;
+    rc.ws = null; rc.ready = false; rc.sig = ""; rc.pubForce = false; rc.acks = [];
+    clearInterval(rc.beat); clearTimeout(rc.pubT); clearTimeout(rc.ackT); rc.beat = rc.pubT = rc.ackT = null;
     dbg("relay closed " + code);
     if (code === 4401) {   // token rejected: same as a 401
       if (mode === "app") { rcStop(); stop(); signOutLocal(); showSignin(); }
       return;
     }
-    if (code === 4409) return;   // replaced by another socket of this device: wait for the next rcStart
-    rcRetry(code === 4429 ? 60000 : null);
+    // 4409: replaced by another socket of this device; 4429: rate limited. Both wait 60 s.
+    rcRetry(code === 4409 || code === 4429 ? 60000 : null);
   }
 
   // Reconnect after ms, or after the next backoff step (1, 2, 5, 10, 30, 60 s, +-20 % jitter).
@@ -1481,10 +1484,44 @@
     }, ms);
   }
 
+  // Token bucket: RC_RATE frames/s, refilled by elapsed time.
+  function rcTake() {
+    var now = Date.now();
+    rc.tok = Math.min(RC_RATE, rc.tok + (now - (rc.tokAt || now)) * RC_RATE / 1000);
+    rc.tokAt = now;
+    if (rc.tok < 1) return false;
+    rc.tok--;
+    return true;
+  }
+
+  // Sends one frame. Out of tokens: an ack is queued (at most 20) and flushed shortly; other
+  // frames return false (rcPublish then re-arms the coalesce timer).
   function rcSend(o) {
     var w = rc.ws;
     if (!w || w.readyState !== 1) return false;
+    if (!rcTake()) {
+      if (o.type === "send" && o.msg && o.msg.type === "ack") {
+        if (rc.acks.length < 20) rc.acks.push(o);
+        rcFlushLater();
+      }
+      return false;
+    }
     try { w.send(JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+
+  function rcFlushLater() {
+    if (rc.ackT) return;
+    var g = rc.gen;
+    rc.ackT = setTimeout(function () {
+      rc.ackT = null;
+      if (g !== rc.gen) return;
+      var w = rc.ws;
+      if (!w || w.readyState !== 1) { rc.acks = []; return; }
+      while (rc.acks.length && rcTake()) {
+        try { w.send(JSON.stringify(rc.acks.shift())); } catch (e) {}
+      }
+      if (rc.acks.length) rcFlushLater();
+    }, 100);
   }
 
   function rcAudio() { try { return (window.tizen && window.tizen.tvaudiocontrol) || null; } catch (e) { return null; } }
@@ -1509,13 +1546,33 @@
     var sig = JSON.stringify(s);
     s.at = at;
     if (!force && sig === rc.sig) return;
-    if (rcSend({ type: "publish", msg: s })) rc.sig = sig;
+    if (rcSend({ type: "publish", msg: s })) { rc.sig = sig; rc.pubAt = Date.now(); }
+    else if (rc.ready && rc.ws && rc.ws.readyState === 1) {   // out of tokens: re-arm the coalesce timer
+      if (force) rc.pubForce = true;
+      if (!rc.pubT) rcArm(250);
+    }
   }
 
-  // Coalesced: at most one state frame per 250 ms (the relay allows 20 frames/s).
-  function rcChanged() {
-    if (!rc || !rc.ready || rc.pubT) return;
-    rc.pubT = setTimeout(function () { rc.pubT = null; rcPublish(false); }, 250);
+  // Coalesced: at most one state frame per 250 ms (the relay allows 20 frames/s). force (ready,
+  // get_state) publishes even when unchanged; it goes at once when no publish went in 250 ms.
+  function rcChanged(force) {
+    if (!rc || !rc.ready) return;
+    if (force) rc.pubForce = true;
+    if (rc.pubT) return;
+    var wait = 250;
+    if (force) {
+      wait = 250 - (Date.now() - rc.pubAt);
+      if (wait <= 0) { rc.pubForce = false; rcPublish(true); return; }
+    }
+    rcArm(wait);
+  }
+
+  function rcArm(ms) {
+    rc.pubT = setTimeout(function () {
+      var f = rc.pubForce;
+      rc.pubT = null; rc.pubForce = false;
+      rcPublish(f);
+    }, ms);
   }
 
   function rcToast() {
@@ -1538,20 +1595,22 @@
       rc.id = f.device_id || null; rc.retry = 0; rc.ready = true; rc.sig = "";
       clearInterval(rc.beat);
       rc.beat = setInterval(function () { if (playing) rcPublish(true); }, 15000);
-      rcPublish(true);
+      rc.pubAt = 0;
+      rcChanged(true);   // the first publish after ready goes at once and opens no 250 ms window
+      rc.pubAt = 0;
       return;
     }
     if (f.type === "error") { dbg("relay error " + (f.code || f.error || "")); return; }
     if (f.type !== "msg" || !f.msg || typeof f.msg !== "object") return;
     var m = f.msg, from = f.from;
     rcToast();
-    if (typeof m.id !== "string") { if (m.type === "get_state") rcPublish(true); return; }
+    if (typeof m.id !== "string") { if (m.type === "get_state") rcChanged(true); return; }
     var err = null;
     try { err = rcCommand(m); } catch (e) { err = "failed"; }
     var ack = { type: "ack", id: m.id, ok: !err };
     if (err) ack.error = err;
     rcSend({ type: "send", to: from, msg: ack });
-    if (m.type === "get_state") rcPublish(true); else rcChanged();
+    rcChanged(m.type === "get_state");
   }
 
   function rcClamp(n) { return Math.max(0, Math.min(100, Math.round(n))); }
@@ -1627,7 +1686,9 @@
       else if (k === KEY.UP || k === KEY.CH_UP) { if (queue.length > 1) { qi = (qi - 1 + queue.length) % queue.length; tune(); } }
       else if (k === KEY.DOWN || k === KEY.CH_DOWN) { if (queue.length > 1) { qi = (qi + 1) % queue.length; tune(); } }
       else if (k === KEY.ENTER) { if (hasClass($("osd"), "off")) osd($("osd-title").textContent, $("osd-sub").textContent, false); else if (!retryTimer) tune(); }
-      else if (k === KEY.PLAYPAUSE || k === KEY.PLAY || k === KEY.PAUSE) togglePause();
+      else if (k === KEY.PLAY) { try { setPaused(false); } catch (e) {} }
+      else if (k === KEY.PAUSE) { try { setPaused(true); } catch (e) {} }
+      else if (k === KEY.PLAYPAUSE) togglePause();
       return;
     }
     var act = document.activeElement;

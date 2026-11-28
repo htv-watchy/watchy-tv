@@ -16,8 +16,7 @@
 #   TIZEN_AUTHOR_P12_BASE64, TIZEN_AUTHOR_PASSWORD,
 #   TIZEN_DISTRIBUTOR_P12_BASE64, TIZEN_DISTRIBUTOR_PASSWORD   Samsung certificates
 #
-# Google Play (signed .aab to the internal testing track) is a separate workflow: play.yml.
-# Setup and secrets: docs/releasing.md.
+# Android TV ships only as this sideloaded APK (not on Google Play). Setup: docs/releasing.md.
 name: TV apps
 
 on:
@@ -108,34 +107,6 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: android
         run: ./gradlew lintDebug testDebugUnitTest
-      # The Google Play build (play.yml) must keep building: no self-updater, no install permission.
-      - name: Play bundle builds
-        if: github.event_name == 'pull_request'
-        working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          ./gradlew bundlePlay -PappVersion="$VERSION"
-          # Check what Play will see: minSdk >= 24 (automatic protection), no self-install permission.
-          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
-          m="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle app/build/outputs/bundle/play/app-play.aab)"
-          min="$(printf '%s' "$m" | grep -o 'minSdkVersion="[0-9]*"' | grep -o '[0-9]*')"
-          echo "Play bundle minSdk: $min"
-          [ "${min:-0}" -ge 24 ] || { echo "::error::The Play bundle has minSdk $min; Play automatic protection needs 24 or higher"; exit 1; }
-          ! printf '%s' "$m" | grep -q REQUEST_INSTALL_PACKAGES \
-            || { echo "::error::The Play bundle still asks for REQUEST_INSTALL_PACKAGES"; exit 1; }
-          pkg="$(printf '%s' "$m" | grep -o 'package="[^"]*"' | head -1)"
-          code="$(printf '%s' "$m" | grep -o 'versionCode="[0-9]*"' | grep -o '[0-9]*')"
-          echo "Play bundle $pkg versionCode $code"
-          [ "$pkg" = 'package="tech.fenna.watchy"' ] || { echo "::error::The Play bundle must be tech.fenna.watchy (the Play listing), got $pkg"; exit 1; }
-          [ "${code:-0}" -ge 1000000000 ] || { echo "::error::The Play bundle versionCode $code is outside the TV range (>= 1000000000)"; exit 1; }
-          # The GitHub APK must stay me.watchy.tv at minSdk 23 so installed TVs keep updating.
-          aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
-          badge="$("$aapt2" dump badging app/build/outputs/apk/release/app-release.apk)"
-          printf '%s\n' "$badge" | grep -q "package: name='me.watchy.tv'" || { echo "::error::The GitHub APK must stay me.watchy.tv"; exit 1; }
-          printf '%s\n' "$badge" | grep -q "minSdkVersion:'23'" || { echo "::error::The GitHub APK should stay at minSdk 23"; exit 1; }
       - name: Screenshots
         if: github.event_name == 'pull_request'
         working-directory: android

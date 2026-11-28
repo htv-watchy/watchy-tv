@@ -4,6 +4,11 @@ plugins {
     id("app.cash.paparazzi")
 }
 
+// Release builds pass -PappVersion=2.0.0 (from the git tag); local builds are 0.0.0.
+val appVersion = ((project.findProperty("appVersion") as String?) ?: "0.0.0").trimStart('v')
+val baseVersionCode = (appVersion.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0))
+    .let { maxOf(1, it[0] * 10000 + it[1] * 100 + it[2]) }
+
 android {
     namespace = "me.watchy.tv"
     compileSdk = 35
@@ -12,11 +17,8 @@ android {
         applicationId = "me.watchy.tv"
         minSdk = 23
         targetSdk = 35
-        // Release builds pass -PappVersion=2.0.0 (from the git tag); local builds are 0.0.0-dev.
-        val ver = ((project.findProperty("appVersion") as String?) ?: "0.0.0").trimStart('v')
-        val nums = ver.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
-        versionCode = maxOf(1, nums[0] * 10000 + nums[1] * 100 + nums[2])
-        versionName = ver
+        versionCode = baseVersionCode
+        versionName = appVersion
         // Where the app signs in and where it looks for updates. No key is built in.
         // AUTH_ORIGIN: sign-in v2 (device code, password, refresh, sign out). AUTH_URL: the v1 fallback.
         val authOrigin = ((project.findProperty("authOrigin") as String?) ?: "https://key.zuxi.me").trimEnd('/')
@@ -78,7 +80,7 @@ androidComponents {
     beforeVariants(selector().withBuildType("play")) { it.minSdk = 24 }
     onVariants(selector().withBuildType("play")) { variant ->
         variant.applicationId.set("tech.fenna.watchy")
-        variant.outputs.forEach { out -> out.versionCode.set(out.versionCode.map { it + playTvVersionOffset }) }
+        variant.outputs.forEach { it.versionCode.set(baseVersionCode + playTvVersionOffset) }
     }
 }
 

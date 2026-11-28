@@ -52,6 +52,30 @@ Placeholders: the code `K7Q-4MX`, its format and the 9:41 expiry are placeholder
 - [ice-tv/Player/osd](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-105): Full-bleed video placeholder with the OSD panel (LIVE, title, feed) on `scrim`.
 - [ice-tv/Update/dialog](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-106): Home behind a `scrim` overlay, centred `surface` dialog, Update Focused, Later at rest (TV/Secondary button).
 
+## Splash
+
+Row of three 1920×1080 `bg` frames below the Sign-in/failed row in section `ice-tv` (y=2660), plus a timing spec card. Brand/App icon instance 224 px and Brand/Wordmark instance 72 px tall (above the 48 px and 40 px TV minimums), 40 px apart, centred as one `Splash group`. No spinner: the hold is short.
+
+- [ice-tv/Splash/start](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-434): the Splash group at opacity 0 (dashed note below the frame says so).
+- [ice-tv/Splash/shown](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-442): group at 100%, nothing else.
+- [ice-tv/Splash/handoff](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-450): crossfade midpoint, Splash group at 50% over Sign-in/code at 50% (a copy of 17:428 without notes). The signed-in path crosses into Home/tile-focused ([11:101](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=11-101)) the same way; only the Sign-in/code path is wired in the prototype.
+- [Splash timing spec card](https://www.figma.com/design/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-514): the table below, bound to `surface`, `text`, `text-dim`.
+
+Timing (identical on Android TV and Tizen, Dark only, shared with the desktop and mobile app):
+
+| Phase | Value |
+| --- | --- |
+| Fade in | opacity 0 to 1, 300 ms, ease-out cubic-bezier(0.2, 0, 0, 1) |
+| Hold | until the session check finishes; at least 500 ms after the fade-in ends, at most 3 s (then go on anyway: Sign-in/code if signed out, Home if signed in) |
+| Fade out | opacity 1 to 0, 250 ms, ease-in cubic-bezier(0.4, 0, 1, 1), crossfading into Sign-in/code (signed out) or Home (signed in), which fades in over the same 250 ms |
+| Reduced motion | both fades 150 ms, linear. Android: animator duration scale 0 / remove animations. Tizen 2.4 has no system flag, so always the default unless a future setting |
+
+Build notes: on Android the splash replaces the launcher window background, then LaunchActivity. On Tizen it is static DOM in `index.html` (OTA cannot add DOM), so it must exist before the first OTA. No focusable element; Back is ignored during the splash.
+
+Prototype: start (after 0 ms, Smart animate, 300 ms, custom bezier 0.2,0,0,1) to shown; shown (after 500 ms, dissolve, 250 ms, custom bezier 0.4,0,1,1) to Sign-in/code. Home is a note only (one timer per frame).
+
+Flow start "TV launch" (Splash/start): https://www.figma.com/proto/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=26-434&starting-point-node-id=26-434. The sign-in flow `ice-tv: Sign in to Home` stays as the second flow.
+
 Prototype start (Sign-in/code, flow `ice-tv: Sign in to Home`): https://www.figma.com/proto/g74EMUh3kNgtF0ZIgDID7J/Watchy-TV?node-id=17-428&starting-point-node-id=17-428
 
 Interactions (keyboard in the prototype player, plus click where noted):

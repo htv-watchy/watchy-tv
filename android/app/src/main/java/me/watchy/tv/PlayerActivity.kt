@@ -41,8 +41,8 @@ class PlayerActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
     private lateinit var view: PlayerView
     private lateinit var osd: LinearLayout
-    private val osdTitle by lazy { text("", 24f, bold = true) }
-    private val osdSub by lazy { text("", 15f, R.color.text_dim) }
+    private val osdTitle by lazy { text("", Type.TITLE3).oneLine() }
+    private val osdSub by lazy { text("", Type.BODY, R.color.text_dim).oneLine() }
     private lateinit var spinner: ProgressBar
     private var osdJob: Job? = null
 
@@ -82,18 +82,19 @@ class PlayerActivity : AppCompatActivity() {
             keepScreenOn = true
         }
         spinner = ProgressBar(this)
+        // TV/OSD panel: LIVE badge, title (Title 3) and feed (Body, text-dim) on `scrim`.
         osd = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.osd_bg)
-            setPadding(dp(24), dp(18), dp(28), dp(18))
-            addView(text("LIVE", 11f, label = true).apply { setBackgroundResource(R.drawable.badge_live); setPadding(dp(7), dp(3), dp(7), dp(3)) }, lp().apply { bottomMargin = dp(10) })
-            addView(osdTitle)
-            addView(osdSub, lp().apply { topMargin = dp(6) })
+            background = rounded(color(R.color.scrim), pxf(24))
+            setPadding(px(40), px(32), px(48), px(32))
+            addView(badge(true), lp().apply { bottomMargin = px(16) })
+            addView(osdTitle, lp(px(1200)))
+            addView(osdSub, lp(px(1200)).apply { topMargin = px(8) })
         }
         setContentView(FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(spinner, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
-            addView(osd, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply { setMargins(dp(48), dp(36), 0, 0) })
+            addView(spinner, FrameLayout.LayoutParams(px(112), px(112), Gravity.CENTER))
+            addView(osd, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply { setMargins(px(96), px(72), 0, 0) })
         })
     }
 
@@ -216,7 +217,7 @@ class PlayerActivity : AppCompatActivity() {
         showOsd("Stream unavailable", "${error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')} · press OK to retry", sticky = true)
     }
 
-    /** 401/403 on a stream: the existing /auth/key path. Never for a 404. */
+    /** 401/403 on a stream: refresh the session once (v2 token, or the v1 /auth/key path). Never for a 404. */
     private fun reauth() {
         if (authJob?.isActive == true) return
         authTried = true
@@ -227,9 +228,8 @@ class PlayerActivity : AppCompatActivity() {
             try {
                 api.refresh()
             } catch (e: AuthException) {
-                api.signOut()
-                startActivity(Intent(this@PlayerActivity, SetupActivity::class.java)
-                    .putExtra("error", e.message)
+                // The session is already cleared (refresh answered 401).
+                startActivity(Intent(this@PlayerActivity, SignInActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                 finish(); return@launch
             } catch (_: Exception) { /* offline: keep the key and retry below */ }

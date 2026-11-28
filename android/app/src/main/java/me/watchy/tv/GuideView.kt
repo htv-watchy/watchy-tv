@@ -4,12 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.text.TextUtils
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -21,8 +20,8 @@ private const val SPAN = 6 * SLOT // 3 hours on screen
 
 /** Lays children out along a time axis; each child's tag is a LongArray(start, end). Draws the "now" line. */
 private class TimeRow(ctx: Context, var from: Long, var drawNow: Boolean = true) : ViewGroup(ctx) {
-    private val gap = ctx.dp(4)
-    private val nowPaint = Paint().apply { color = ctx.color(R.color.accent); strokeWidth = ctx.dp(2).toFloat() }
+    private val gap = ctx.px(8)
+    private val nowPaint = Paint().apply { color = ctx.color(R.color.accent); strokeWidth = ctx.pxf(3) }
     init { setWillNotDraw(false); clipChildren = false }
 
     private fun x(t: Long) = ((t - from).coerceIn(0, SPAN).toDouble() / SPAN * width).toInt()
@@ -45,46 +44,51 @@ private class TimeRow(ctx: Context, var from: Long, var drawNow: Boolean = true)
         }
     }
 
-    override fun dispatchDraw(canvas: Canvas) {
-        super.dispatchDraw(canvas)
+    // Drawn before the children: the now-line sits behind the cells (shows in the gaps only).
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
         val now = System.currentTimeMillis()
         if (drawNow && now in from..from + SPAN) { val nx = x(now).toFloat(); canvas.drawLine(nx, 0f, nx, height.toFloat(), nowPaint) }
     }
 }
 
-/** TV-guide grid: one row per stream, programmes laid out on a shared time axis. */
+/**
+ * TV-guide grid: one row per stream, programmes laid out on a shared time axis.
+ * Ice restyle: content from x=152 (the rail is the activity's), clock is the activity's.
+ */
 @SuppressLint("ViewConstructor")
 class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLayout(ctx) {
-    private val labelW = ctx.dp(300)
-    private val rowH = ctx.dp(68)
+    private val labelW = ctx.px(560)
+    private val rowH = ctx.px(128)
     private var from = 0L
     private var rows: List<Pair<Channel, List<Programme>>> = emptyList()
 
-    private val dTitle = ctx.text("", 26f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val dMeta = ctx.text("", 16f, R.color.text_dim).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+    private val dTitle = ctx.text("", Type.TITLE2).oneLine()
+    private val dMeta = ctx.text("", Type.BODY, R.color.text_dim).multiline(2)
     private val header = TimeRow(ctx, 0, drawNow = false)
     private val status = FrameLayout(ctx)
     private val list = RecyclerView(ctx).apply {
         layoutManager = LinearLayoutManager(ctx)
         itemAnimator = null
         clipToPadding = false
-        setPadding(0, 0, 0, ctx.dp(40))
+        setPadding(0, 0, 0, ctx.px(80))
     }
 
     init {
         orientation = VERTICAL
-        setPadding(ctx.dp(48), ctx.dp(4), ctx.dp(48), 0)
+        setPadding(ctx.px(56), ctx.px(56), ctx.px(96), 0)
         addView(LinearLayout(ctx).apply {
             orientation = VERTICAL
-            minimumHeight = ctx.dp(92)
-            addView(dTitle)
-            addView(dMeta, lp().apply { topMargin = ctx.dp(8) })
-        }, lp(MATCH).apply { bottomMargin = ctx.dp(12) })
+            minimumHeight = ctx.px(184)
+            addView(dTitle, lp(MATCH).apply { marginEnd = ctx.px(240) }) // room for the clock
+            addView(dMeta, lp(MATCH).apply { topMargin = ctx.px(16) })
+        }, lp(MATCH).apply { bottomMargin = ctx.px(24) })
         addView(LinearLayout(ctx).apply {
-            addView(ctx.text("Today", 14f, R.color.text_faint, label = true).apply { letterSpacing = 0.1f }, lp(labelW))
-            addView(header, lp(0, ctx.dp(28)).apply { weight = 1f })
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ctx.text("Today", Type.OVERLINE, R.color.text_faint), lp(labelW))
+            addView(header, lp(0, ctx.px(48)).apply { weight = 1f })
         }, lp(MATCH))
-        addView(View(ctx).apply { setBackgroundColor(ctx.color(R.color.stroke)) }, lp(MATCH, 1).apply { bottomMargin = ctx.dp(6) })
+        addView(View(ctx).apply { setBackgroundColor(ctx.color(R.color.stroke)) }, lp(MATCH, ctx.px(2)).apply { bottomMargin = ctx.px(12) })
         addView(FrameLayout(ctx).apply {
             addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(status, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -106,18 +110,23 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         header.removeAllViews()
         for (i in 0 until 6) {
             val s = from + i * SLOT
-            header.addView(context.text(fmtTime(s), 14f, R.color.text_dim).apply { tag = longArrayOf(s, s + SLOT); gravity = Gravity.CENTER_VERTICAL })
+            header.addView(context.text(fmtTime(s), Type.CAPTION, R.color.text_dim).apply { tag = longArrayOf(s, s + SLOT); gravity = Gravity.CENTER_VERTICAL })
         }
         status.removeAllViews()
         if (channels == null) {
             status.addView(ProgressBar(context), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         } else if (channels.isEmpty()) {
-            status.addView(context.text("Nothing on right now", 22f, R.color.text_dim), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+            status.addView(context.text("Nothing on right now", Type.TITLE3, R.color.text_dim), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         }
         rows = newRows
         list.adapter!!.notifyDataSetChanged()
         if (rows.isEmpty()) { dTitle.text = ""; dMeta.text = "" }
         else rows.first().let { (c, ps) -> detail(c, ps.firstOrNull()) }
+    }
+
+    /** Focuses the first programme cell, once the list has laid out its rows. */
+    fun focusDefault() {
+        list.post { if (list.childCount > 0) list.getChildAt(0).requestFocus() }
     }
 
     // A "(starting soon)" placeholder overlapping the real programme is dropped.
@@ -154,21 +163,21 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val ctx = parent.context
             val icon = FrameLayout(ctx)
-            val game = ctx.text("", 17f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            val prov = ctx.text("", 14f, R.color.text_dim).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val game = ctx.text("", Type.MATCHUP_S).oneLine()
+            val prov = ctx.text("", Type.CAPTION, R.color.text_dim).oneLine()
             val row = TimeRow(ctx, from)
             val label = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, ctx.dp(16), 0)
-                addView(icon, lp(ctx.dp(40), ctx.dp(40)).apply { marginEnd = ctx.dp(14) })
+                setPadding(0, 0, ctx.px(24), 0)
+                addView(icon, lp(ctx.px(72), ctx.px(72)).apply { marginEnd = ctx.px(24) })
                 addView(LinearLayout(ctx).apply {
                     orientation = VERTICAL
-                    addView(game, lp(MATCH)); addView(prov, lp(MATCH).apply { topMargin = ctx.dp(4) })
+                    addView(game, lp(MATCH)); addView(prov, lp(MATCH).apply { topMargin = ctx.px(6) })
                 }, lp(0, WRAP).apply { weight = 1f })
             }
             val root = LinearLayout(ctx).apply {
                 layoutParams = RecyclerView.LayoutParams(MATCH, rowH)
-                setPadding(0, ctx.dp(4), 0, ctx.dp(4))
+                setPadding(0, ctx.px(8), 0, ctx.px(8))
                 addView(label, lp(labelW, MATCH))
                 addView(row, lp(0, MATCH).apply { weight = 1f })
             }
@@ -181,13 +190,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
             h.game.text = c.game
             h.prov.text = c.provider
             h.icon.removeAllViews()
-            val logo = Assets.providerLogo(c.provider)
-            val fallback = { h.icon.removeAllViews(); h.icon.addView(ctx.initials(c.provider, 40), FrameLayout.LayoutParams(MATCH, MATCH)) }
-            if (logo == null) fallback() else {
-                val iv = ImageView(ctx).apply { clipToOutline = true; setBackgroundResource(R.drawable.badge_avatar) }
-                h.icon.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
-                iv.loadPath(ctx, logo, fallback)
-            }
+            h.icon.addView(ctx.avatar(c.provider, ctx.px(72)), FrameLayout.LayoutParams(MATCH, MATCH))
 
             h.row.from = from
             h.row.removeAllViews()
@@ -199,8 +202,8 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
                 val cell = LinearLayout(ctx).apply {
                     orientation = VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(ctx.dp(14), 0, ctx.dp(10), 0)
-                    setBackgroundResource(R.drawable.prog_bg)
+                    setPadding(ctx.px(24), 0, ctx.px(16), 0)
+                    background = cellBg(ctx)
                     isActivated = p != null && now in p.s..p.e && !p.soon
                     isFocusable = true
                     tag = longArrayOf(s, e)
@@ -208,9 +211,9 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
                     setOnFocusChangeListener { _, f -> if (f) detail(c, p) }
                 }
                 val title = p?.let { Games.title(it) } ?: c.game
-                cell.addView(ctx.text(title, 16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; duplicateParentStateIfFocused(ctx) })
+                cell.addView(ctx.text(title, Type.MATCHUP_S).oneLine().apply { duplicateParentStateIfFocused(ctx) })
                 val meta = if (p == null) "Live stream" else if (p.soon) "Starting soon" else "${fmtTime(p.s)} – ${fmtTime(p.e)}"
-                cell.addView(ctx.text(meta, 13f, R.color.text_dim).apply { maxLines = 1; duplicateParentStateIfFocused(ctx) }, lp().apply { topMargin = ctx.dp(4) })
+                cell.addView(ctx.text(meta, Type.CAPTION, R.color.text_dim).oneLine().apply { duplicateParentStateIfFocused(ctx) }, lp().apply { topMargin = ctx.px(6) })
                 h.row.addView(cell)
             }
             h.row.requestLayout()
@@ -218,12 +221,20 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
     }
 }
 
-/** Keep text legible on the accent-filled focused cell. */
+/** TV/Guide cell: Rest `surface`, Now `surface-hi` with an `accent-dim` edge, Focused `accent`. */
+private fun cellBg(ctx: Context) = StateListDrawable().apply {
+    val r = ctx.pxf(12)
+    addState(intArrayOf(android.R.attr.state_focused), rounded(ctx.color(R.color.accent), r))
+    addState(intArrayOf(android.R.attr.state_activated), rounded(ctx.color(R.color.surface_hi), r, ctx.px(2), ctx.color(R.color.accent_dim)))
+    addState(intArrayOf(), rounded(ctx.color(R.color.surface), r))
+}
+
+/** `on-accent` text on the accent-filled focused cell. */
 private fun TextView.duplicateParentStateIfFocused(ctx: Context) {
     isDuplicateParentStateEnabled = true
     val base = currentTextColor
     setTextColor(android.content.res.ColorStateList(
         arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-        intArrayOf(ctx.color(R.color.text), base),
+        intArrayOf(ctx.color(R.color.on_accent), base),
     ))
 }

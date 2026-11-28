@@ -6,6 +6,19 @@ object Assets {
 
     fun isTeam(c: String?) = c != null && c in TEAMS
 
+    /** Team nicknames for the hero title ("Flames at Oilers") and by-team rows. Same table in tizen/js/app.js. */
+    val TEAM_NAMES = mapOf(
+        "ANA" to "Ducks", "BOS" to "Bruins", "BUF" to "Sabres", "CAR" to "Hurricanes", "CBJ" to "Blue Jackets",
+        "CGY" to "Flames", "CHI" to "Blackhawks", "COL" to "Avalanche", "DAL" to "Stars", "DET" to "Red Wings",
+        "EDM" to "Oilers", "FLA" to "Panthers", "LAK" to "Kings", "MIN" to "Wild", "MTL" to "Canadiens",
+        "NJD" to "Devils", "NSH" to "Predators", "NYI" to "Islanders", "NYR" to "Rangers", "OTT" to "Senators",
+        "PHI" to "Flyers", "PIT" to "Penguins", "SEA" to "Kraken", "SJS" to "Sharks", "STL" to "Blues",
+        "TBL" to "Lightning", "TOR" to "Maple Leafs", "UTA" to "Mammoth", "VAN" to "Canucks", "VGK" to "Golden Knights",
+        "WPG" to "Jets", "WSH" to "Capitals",
+    )
+
+    fun teamName(c: String?): String? = c?.let { TEAM_NAMES[it] }
+
     /** Each team's primary colour, used for the home screen's ambient glow. */
     private val COLORS = mapOf(
         "ANA" to 0xF47A38, "BOS" to 0xFFB81C, "BUF" to 0x003087, "CAR" to 0xCE1126, "CBJ" to 0x002654,

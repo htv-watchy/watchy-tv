@@ -112,6 +112,10 @@ jobs:
       - name: Play bundle builds
         if: github.event_name == 'pull_request'
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew bundlePlay -PappVersion="$VERSION"
           ! unzip -p app/build/outputs/bundle/play/app-play.aab base/manifest/AndroidManifest.xml | strings | grep -q REQUEST_INSTALL_PACKAGES \

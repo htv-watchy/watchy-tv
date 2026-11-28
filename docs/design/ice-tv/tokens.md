@@ -144,7 +144,56 @@ Android state lists: `res/color/pill_text.xml` and `glass_text.xml` use `@color/
 
 Disabled is not used on TV. Pressed is not used (remote only, no pointer).
 
-## 6 Findings
+## 6 Component pairs
+
+Foreground/background pairs actually bound in the components (Figma sections `Components` 7:2 and `Brand` 6:2), measured by script (WCAG 2.x, two decimals). Need: 4.5 text, 3.0 icons, bars, borders and focus rings. Scrim pairs composite `scrim` (gray/950 at 60%) over the stated backdrop.
+
+| Node | Pair | Ratio | Need | Result |
+| --- | --- | --- | --- | --- |
+| TV/Badge Live | on-live on live | 5.93 | 4.5 | pass |
+| TV/Badge Soon | on-soon on soon | 10.94 | 4.5 | pass |
+| TV/Game tile Rest+Focused | text-faint (team pair) on surface-hi | 4.82 | 4.5 | pass |
+| TV/Game tile | stroke on surface (decorative border) | 1.45 | n/a | n/a (decorative) |
+| TV/Game tile Focused | focus ring on bg | 17.35 | 3 | pass |
+| TV/Game tile Focused | focus ring on surface | 15.81 | 3 | pass |
+| TV/Top tab Rest | text-dim on bg | 8.81 | 4.5 | pass |
+| TV/Top tab Selected | text on surface-hi | 13.95 | 4.5 | pass |
+| TV/Top tab, Settings option, Feed chip Selected | accent bar on surface-hi | 6.92 | 3 | pass |
+| TV/Top tab, Settings option, Feed chip, Guide cell, Icon button Focused | on-accent on accent | 8.51 | 4.5 | pass |
+| TV/Top tab, Settings option, Feed chip Selected+Focused | on-accent bar on accent | 8.51 | 3 | pass |
+| TV/Feed chip Rest, Selected | text on surface-hi | 13.95 | 4.5 | pass |
+| TV/Feed chip Rest, Selected | text-dim (role) on surface-hi | 7.08 | 4.5 | pass |
+| TV/Feed chip Rest, Selected avatar | text (initials) on stroke | 10.88 | 4.5 | pass |
+| TV/Feed chip Rest, Selected avatar | stroke-strong ring on surface-hi | 3.53 | 3 | pass |
+| TV/Feed chip Focused avatar | on-accent ring on accent | 8.51 | 3 | pass |
+| TV/Guide cell Rest | text on surface | 15.81 | 4.5 | pass |
+| TV/Guide cell Rest | text-dim (meta) on surface | 8.03 | 4.5 | pass |
+| TV/Guide cell Now | text on accent-dim | 10.51 | 4.5 | pass |
+| TV/Settings option Rest | text-dim on surface | 8.03 | 4.5 | pass |
+| TV/Settings option Selected | text on surface-hi | 13.95 | 4.5 | pass |
+| TV/Primary button Rest | text on accent-dim | 10.51 | 4.5 | pass |
+| TV/Primary button Rest | accent-dim fill vs bg (edge, label carries name) | 1.65 | 3 | fail, accepted (see note) |
+| TV/Sign-in field | text-faint (placeholder) on bg | 5.99 | 4.5 | pass |
+| TV/Sign-in field | stroke-strong border on bg | 4.39 | 3 | pass |
+| TV/Sign-in field Error | error border on bg | 5.93 | 3 | pass |
+| TV/Sign-in field Focused | focus outline on bg | 17.35 | 3 | pass |
+| TV/Error message | error text on bg | 5.93 | 4.5 | pass |
+| TV/Error message | error icon on bg | 5.93 | 3 | pass |
+| TV/Guide now-line | accent on bg | 8.61 | 3 | pass |
+| TV/Icon button Rest | text-dim (icon, label) on surface | 8.03 | 4.5 | pass |
+| Brand/Wordmark, TV banner | text on bg | 17.35 | 3 | pass |
+| Brand/App icon | accent on bg | 8.61 | 3 | pass |
+| Brand section labels | text-dim on surface | 8.03 | 4.5 | pass |
+| TV/Game tile Watch label | text on scrim over surface-hi art (tile) | 16.13 | 4.5 | pass |
+| TV/OSD panel | text on scrim over white video | 4.56 | 4.5 | pass |
+| TV/OSD panel | text on scrim over black video | 18.01 | 4.5 | pass |
+| TV/OSD panel | live badge fill on scrim over black | 6.15 | 3 | pass |
+
+Note: the one fail is the resting primary button fill edge (`accent-dim` vs `bg`, 1.65), accepted in §3: the `text` label (10.51) carries the name, so WCAG 1.4.11 does not require the edge. No other pair fails. The only unbound paint is the transparent stop (alpha 0) of the `Scrim` gradient on TV/Game tile (7:13, 7:21), an allowed exception; its opaque stop is bound to `scrim`.
+
+Binding rules checked (R1): every text, icon, avatar ring and bar on an `accent` fill is `on-accent`; Guide cell Now is `accent-dim` + `text`; selected bar `accent`, `on-accent` when focused; field Error border `error`; badges `on-live`/`on-soon`; OSD text `text` on `scrim` only. No `Primitives` variable is bound to any layer.
+
+## 7 Findings
 
 - CONFLICT: none. Figma values equal `watchy.tokens.json` for every role and focus value.
 - PRODUCT DECISION (inherited, not new): the sign-in field focus treatment and `glass_sub.xml`'s focused `#4A5260` have no Ice role; they stay as today until the app follow-up. Raised by the Tizen notes in `../watchy/tokens/README.md`.

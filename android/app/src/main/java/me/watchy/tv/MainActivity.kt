@@ -6,101 +6,77 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-class MainActivity : AppCompatActivity() {
-    private lateinit var tabs: List<TextView>
+/**
+ * The signed-in shell: nav rail (Home, Guide, Settings, Sign out) over a content frame that
+ * starts at x=96. Pages are views swapped in the frame. Reload 120 s, clock 1 s.
+ * The session was checked by the splash (LaunchActivity) before we got here.
+ */
+class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
     private lateinit var content: FrameLayout
+    private lateinit var rail: Rail
     private lateinit var clock: TextView
     private lateinit var home: HomeView
     private lateinit var guideView: GuideView
-    private var current = 0
+    private lateinit var settings: SettingsView
+    private var page = Page.HOME
     private var channels: List<Channel> = emptyList()
     private var guide: Guide? = null
     private var loaded = false
     private var refresh: Job? = null
+    private var loading: Job? = null
+    private var backHandled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        home = HomeView(this, ::play)
+        home = HomeView(this, this)
         guideView = GuideView(this, ::play)
-
-        fun pill(label: String) = text(label, 17f, R.color.text_dim, bold = true).apply {
-            setTextColor(resources.getColorStateList(R.color.pill_text, theme))
-            setBackgroundResource(R.drawable.pill_bg)
-            setPadding(dp(22), dp(10), dp(22), dp(10))
-            isFocusable = true
-        }
-        fun outline(label: String) = text(label, 15f, R.color.text_dim, label = true).apply {
-            setTextColor(resources.getColorStateList(R.color.pill_text, theme))
-            setBackgroundResource(R.drawable.outline_pill_bg)
-            setPadding(dp(18), dp(8), dp(18), dp(8))
-            isFocusable = true
-        }
-        val homeTab = pill("Home")
-        val settings = outline("Settings")
-        settings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val signOut = outline("Sign out")
-        signOut.setOnClickListener { api.signOut(); toSetup(null) }
-        val guideTab = pill("Guide")
-        tabs = listOf(homeTab, guideTab)
-        tabs.forEachIndexed { i, t ->
-            t.setOnClickListener { show(i) }
-            t.setOnFocusChangeListener { _, f -> if (f) show(i) }
-        }
-        clock = text("", 17f, R.color.text, label = true)
-
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(48), dp(22), dp(48), dp(12))
-            addView(Wordmark.view(this@MainActivity, 30f), lp().apply { marginEnd = dp(36) })
-            addView(homeTab, lp().apply { marginEnd = dp(6) })
-            addView(guideTab)
-            addView(View(this@MainActivity), lp(0, 1).apply { weight = 1f })
-            addView(clock, lp().apply { marginEnd = dp(20) })
-            addView(settings, lp().apply { marginEnd = dp(6) })
-            addView(signOut)
-        }
-        // The bar floats over the content so Home's hero art can run up behind it.
+        settings = SettingsView(this)
         content = FrameLayout(this)
+        clock = text("", Type.BODY, R.color.text_dim)
+        rail = Rail(this, this)
         setContentView(FrameLayout(this).apply {
-            addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(bar, FrameLayout.LayoutParams(MATCH, WRAP))
+            setBackgroundColor(color(R.color.bg))
+            addView(content, flp(MATCH, MATCH).apply { leftMargin = px(96) })
+            addView(clock, flp(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = px(56); rightMargin = px(96) })
+            addView(rail, flp(MATCH, MATCH))
         })
-        show(0)
-        homeTab.requestFocus()
-        if (savedInstanceState == null) onCreatePostLogin()
+        show(Page.HOME)
     }
 
-    private fun show(i: Int) {
-        tabs.forEachIndexed { k, t -> t.isSelected = k == i }
-        if (content.childCount > 0 && i == current) return
-        current = i
-        content.removeAllViews()
-        content.addView(if (i == 0) home else guideView, FrameLayout.LayoutParams(MATCH, MATCH).apply {
-            topMargin = if (i == 0) 0 else dp(HomeView.TOP_BAR)
-        })
+    private fun show(p: Page) {
+        val same = page == p && content.childCount > 0
+        page = p
+        rail.current = p
+        clock.visibility = if (p == Page.HOME) View.GONE else View.VISIBLE
+        if (!same) {
+            content.removeAllViews()
+            content.addView(when (p) { Page.HOME -> home; Page.GUIDE -> guideView; Page.SETTINGS -> settings }, flp(MATCH, MATCH))
+        }
         render()
     }
 
-    private fun render() {
-        if (current == 0) home.bind(if (loaded) Games.build(channels, guide) else null)
-        else guideView.bind(if (loaded) channels else null, guide)
+    private fun focusPage() {
+        when (page) {
+            Page.HOME -> home.focusDefault()
+            Page.GUIDE -> guideView.focusDefault()
+            Page.SETTINGS -> settings.focusDefault()
+        }
     }
 
-    private fun onCreatePostLogin() {
-        // Re-check the saved login on every launch: a removed account is signed out,
-        // a rotated key is picked up. Offline is fine: keep the key we have.
-        lifecycleScope.launch {
-            try { api.refresh() } catch (e: AuthException) { toSetup(e.message) } catch (_: Exception) {}
+    private fun render() {
+        when (page) {
+            Page.HOME -> home.bind(if (loaded) Games.build(channels, guide) else null)
+            Page.GUIDE -> guideView.bind(if (loaded) channels else null, guide)
+            Page.SETTINGS -> {}
         }
     }
 
@@ -111,7 +87,8 @@ class MainActivity : AppCompatActivity() {
             var n = 0
             while (isActive) {
                 clock.text = fmtTime(System.currentTimeMillis())
-                if (n % 120 == 0) load()
+                // Load off the clock loop so a slow feed never freezes the clock; skip if one is still running.
+                if (n % 120 == 0 && loading?.isActive != true) loading = launch { load() }
                 n++
                 delay(1000)
             }
@@ -120,6 +97,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         refresh?.cancel()
+        loading = null
         super.onStop()
     }
 
@@ -127,23 +105,23 @@ class MainActivity : AppCompatActivity() {
         try {
             channels = api.channels()
             guide = runCatching { api.guide() }.getOrNull() ?: guide
-            val first = !loaded
-            loaded = true
             home.error = null
-            if (first && current == 0) { render(); if (tabs[0].hasFocus()) home.focusHero(); return }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: AuthException) {
-            toSetup(e.message); return
-        } catch (e: ApiException) {
-            loaded = true
-            home.error = e.message
+            toSignIn(); return
         } catch (e: Exception) {
-            loaded = true
-            home.error = "Can't reach the stream server. Retrying shortly."
+            // Keep what we have; with nothing loaded Home shows "Can't reach Watchy".
+            home.error = "Can't reach Watchy"
         }
+        loaded = true
         render()
+        if (!rail.expanded && (currentFocus == null || !isInContent(currentFocus!!))) focusPage()
     }
 
-    private fun play(c: Channel) {
+    // ---- HomeView.Host
+
+    override fun play(c: Channel) {
         val list = if (channels.any { it.id == c.id }) channels else listOf(c)
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra("index", list.indexOfFirst { it.id == c.id })
@@ -152,17 +130,61 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun toSetup(error: String?) {
-        api.signOut()
-        startActivity(Intent(this, SetupActivity::class.java).putExtra("error", error))
+    override fun openRail(from: View) = rail.open(from)
+
+    override fun openGuide() { show(Page.GUIDE); focusPage() }
+
+    override fun retry() { lifecycleScope.launch { load() } }
+
+    // ---- Rail.Host
+
+    override fun select(page: Page) {
+        if (page != this.page) { show(page); focusPage() }
+        rail.close()
+    }
+
+    override fun requestSignOut() {
+        showTvDialog(this, "Sign out of Watchy?", "You'll need to sign in again with a code or your password.", listOf(
+            DialogButton("Cancel", primary = false) { rail.focusSignOut() },
+            DialogButton("Sign out", primary = true) { api.signOut(); toSignIn() },
+        ), onCancel = { rail.focusSignOut() })
+    }
+
+    private fun toSignIn() {
+        startActivity(Intent(this, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         finish()
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        // Back from the content returns to the tab bar before leaving the app.
-        if (keyCode == KeyEvent.KEYCODE_BACK && tabs.none { it.hasFocus() }) {
-            tabs[current].requestFocus(); return true
+    private fun isInContent(v: View): Boolean {
+        var p: Any? = v
+        while (p is View) { if (p === content) return true; p = p.parent }
+        return false
+    }
+
+    /** Back: closes the rail, then Guide/Settings go Home, then Home's rows go to the hero, then exit. */
+    private fun onBack(): Boolean = when {
+        rail.expanded -> { rail.close(); true }
+        page != Page.HOME -> { show(Page.HOME); focusPage(); true }
+        else -> home.onBack()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount == 0) backHandled = onBack()
+                if (backHandled) return true
+            } else if (event.action == KeyEvent.ACTION_UP && backHandled) {
+                backHandled = false
+                return true
+            }
+            return super.dispatchKeyEvent(event)
         }
-        return super.onKeyDown(keyCode, event)
+        if (super.dispatchKeyEvent(event)) return true
+        // Left from the leftmost control of a page opens the rail (Home handles its own edges).
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && !rail.expanded) {
+            val f = currentFocus
+            if (f != null && isInContent(f) && f.focusSearch(View.FOCUS_LEFT) == null) { rail.open(f); return true }
+        }
+        return false
     }
 }

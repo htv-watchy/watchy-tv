@@ -5,7 +5,8 @@
 #   release v<version> with all installers attached. Installed apps update themselves
 #   from the latest release.
 #
-# No stream key is built into any app: users sign in at https://tv.zuxi.me/auth/key.
+# No stream key is built into any app: users sign in through https://key.zuxi.me (QR code + short code,
+# or username and password).
 #
 # Optional repository secrets (Settings -> Secrets and variables -> Actions):
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD   fixed APK signing key (needed so
@@ -70,7 +71,12 @@ jobs:
         with:
           name: android
           path: dist/*
-      # PRs: render the TV screens on the JVM so UI changes can be reviewed without a device.
+      # PRs: lint and unit tests (the repo's checks), then render the TV screens on the JVM so UI
+      # changes can be reviewed without a device.
+      - name: Lint and unit tests
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: ./gradlew lintDebug testDebugUnitTest
       - name: Screenshots
         if: github.event_name == 'pull_request'
         working-directory: android
@@ -117,6 +123,8 @@ jobs:
               echo "::error::${secret}_PASSWORD does not open ${secret}_P12_BASE64 ($name.p12)"; bad=1
             else
               echo "$name certificate and password OK"
+              # Subject and issuer only (public data), so a public vs partner distributor cert is visible.
+              { openssl pkcs12 -in "$f" -passin "env:$var" -nokeys -clcerts 2>/dev/null || openssl pkcs12 -legacy -in "$f" -passin "env:$var" -nokeys -clcerts 2>/dev/null; } | openssl x509 -noout -subject -issuer 2>/dev/null | sed "s/^/  $name /" || true
             fi
           done
           [ "$bad" = 0 ] || exit 1
@@ -138,6 +146,8 @@ jobs:
           tree.write(p, encoding="UTF-8", xml_declaration=True)
           PY
           echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: node --test tizen/test/
       - name: Package
         working-directory: tizen
         env:

@@ -17,9 +17,12 @@ android {
         val nums = ver.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
         versionCode = maxOf(1, nums[0] * 10000 + nums[1] * 100 + nums[2])
         versionName = ver
-        // Where the app logs in and where it looks for updates. No key is built in.
-        val authUrl = (project.findProperty("authUrl") as String?) ?: "https://tv.zuxi.me/auth/key"
+        // Where the app signs in and where it looks for updates. No key is built in.
+        // AUTH_ORIGIN: sign-in v2 (device code, password, refresh, sign out). AUTH_URL: the v1 fallback.
+        val authOrigin = ((project.findProperty("authOrigin") as String?) ?: "https://key.zuxi.me").trimEnd('/')
+        val authUrl = (project.findProperty("authUrl") as String?) ?: "https://key.zuxi.me/auth/key"
         val updateRepo = (project.findProperty("updateRepo") as String?) ?: "htv-watchy/watchy-tv"
+        buildConfigField("String", "AUTH_ORIGIN", "\"$authOrigin\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
     }

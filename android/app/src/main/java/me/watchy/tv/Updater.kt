@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -46,13 +45,12 @@ object Updater {
             try {
                 val (tag, url) = runCatching { latest(activity) }.getOrNull() ?: return@launch
                 if (!newer(tag, BuildConfig.VERSION_NAME) || activity.isFinishing) return@launch
-                AlertDialog.Builder(activity)
-                    .setTitle("Update available")
-                    .setMessage("Watchy ${tag.trimStart('v')} is available (you have ${BuildConfig.VERSION_NAME}).")
-                    .setPositiveButton("Update") { _, _ -> install(activity, url) }
-                    .setNegativeButton("Later") { _, _ -> snoozedUntil = System.currentTimeMillis() + SNOOZE }
-                    .setOnCancelListener { snoozedUntil = System.currentTimeMillis() + SNOOZE }
-                    .show()
+                val snooze = { snoozedUntil = System.currentTimeMillis() + SNOOZE }
+                showTvDialog(activity, "Update available",
+                    "Watchy ${tag.trimStart('v')} is available (you have ${BuildConfig.VERSION_NAME}).", listOf(
+                        DialogButton("Update", primary = true, icon = R.drawable.ic_ph_download_simple) { install(activity, url) },
+                        DialogButton("Later", primary = false) { snooze() },
+                    ), onCancel = { snooze() })
             } finally {
                 busy = false
             }
@@ -76,18 +74,17 @@ object Updater {
 
     private fun <T> install(a: T, url: String) where T : Activity, T : LifecycleOwner {
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
-            AlertDialog.Builder(a)
-                .setTitle("Allow updates")
-                .setMessage("To update itself, Watchy needs permission to install apps. Turn it on for Watchy on the next screen, then come back and choose Update again.")
-                .setPositiveButton("Open settings") { _, _ ->
-                    lastCheck = 0L // check again as soon as they're back from settings
-                    a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}")))
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
+            showTvDialog(a, "Allow updates",
+                "To update itself, Watchy needs permission to install apps. Turn it on for Watchy on the next screen, then come back and choose Update again.", listOf(
+                    DialogButton("Open settings", primary = true) {
+                        lastCheck = 0L // check again as soon as they're back from settings
+                        a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}")))
+                    },
+                    DialogButton("Cancel", primary = false),
+                ))
             return
         }
-        val progress = AlertDialog.Builder(a).setTitle("Downloading update…").setCancelable(false).show()
+        val progress = showTvDialog(a, "Downloading update…", "This takes a moment.", emptyList(), cancelable = false)
         a.lifecycleScope.launch {
             val file = runCatching {
                 withContext(Dispatchers.IO) {
@@ -101,7 +98,7 @@ object Updater {
             }.getOrNull()
             progress.dismiss()
             if (file == null) {
-                AlertDialog.Builder(a).setMessage("Couldn't download the update. Try again later.").setPositiveButton("OK", null).show()
+                showTvDialog(a, "Couldn't download the update", "Try again later.", listOf(DialogButton("OK", primary = true)))
                 return@launch
             }
             val uri = FileProvider.getUriForFile(a, "${a.packageName}.updates", file)

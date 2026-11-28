@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash handoff: 250 ms crossfade (docs/design/ice-tv/flow.md, Splash). -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="250"
+    android:fromAlpha="0"
+    android:toAlpha="1"
+    android:interpolator="@android:interpolator/decelerate_cubic" />

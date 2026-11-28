@@ -59,7 +59,12 @@ Tests (`app/src/test/java/me/watchy/tv/`): `StreamsTest.kt` (pure JVM: `urlFor`,
 PRs build at 0.0.0 (+ `recordPaparazziDebug` screenshots artifact). Dispatch(version) → `gh release create v$V dist/*`. Installed apps update from releases/latest, so the asset names **`.apk`** and **`watchy-tizen-ota.json`** are a contract. Tizen signing uses the `watchy` security profile driven by `expect`.
 
 ## Auth contract (watchy repo `docs/pi-auth-service.md`)
-`POST {AUTH_URL}` JSON `{"username","password"}` → 200 `{"base","secret"}`; 401 `{"error"}` signs out; 429/400 `{"error"}`. Re-auth on every launch and on 401/403 (playlist fetch also on 404). Unreachable → keep the old key. No `base` → AUTH_URL minus `/auth/...`.
+v2 (both TVs): origin `AUTH_ORIGIN` (default `https://key.zuxi.me`). Device `{"kind":"tv","name","platform":"androidtv"|"tizen","version"}`.
+- Sign-in: `POST /api/device/start` → QR (`verification_uri_complete`) + `user_code`; `POST /api/device/poll` every `interval` s: 202 pending, 429 +5 s, 410 `expired` → code-expired, 410 `denied` → failed, 200 app body. Fallback `POST /api/password {username,password,device}`.
+- App body: `token`, `base`, `secret`, `username`, `feeds.{playlist,guide}`. Store the token (Android: AndroidKeyStore AES/GCM; Tizen: `localStorage watchy.token`), never the password. Prefer `feeds` URLs.
+- Launch and stream 401/403 (playlist also 404): `POST /api/refresh` with `Bearer`; 401 signs out; network/5xx keeps the saved base/secret. A stream 404 never signs out.
+- Sign out: `POST /api/signout` (Bearer, best effort), then clear.
+- v1 kept for upgrades: a saved v1 password is swapped once for a token via `/api/password`; if the v2 routes are unreachable or 404, the old `POST {AUTH_URL}` (default `https://key.zuxi.me/auth/key`) call is used as before.
 
 ## Parity twins (shared logic; see parity-checker)
 | Logic | Android | Tizen | watchy-web | watchy-app |
@@ -79,5 +84,4 @@ Sibling checkouts live at `../watchy-web` and `../watchy-app` (`~/Developer/htv-
 - Keep release asset names and the Android keystore stable.
 
 ## Known issues
-- `tizen/js/app.js` declares `var started` twice (player flag ~L600, `start()` guard ~L800): both are one variable, so a second `start()` after re-sign-in can re-add or skip the intervals.
 - Android ignores `matchups-missing.json` (relies on load error); Tizen relies on `WATCHY_MISSING` and on Pillow for jpg/png.

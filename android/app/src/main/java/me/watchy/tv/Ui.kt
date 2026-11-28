@@ -22,7 +22,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import coil.load
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 fun Context.dp(v: Number) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
@@ -214,6 +216,13 @@ fun Context.appIcon() = ImageView(this).apply {
 private val timeFmt get() = DateFormat.getTimeInstance(DateFormat.SHORT)
 fun fmtTime(ms: Long): String = timeFmt.format(Date(ms))
 
+/** The time for today; short weekday + time otherwise ("Sat 10:00 PM"). */
+fun fmtDayTime(ms: Long, now: Long = System.currentTimeMillis()): String {
+    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
+    if (day.format(Date(ms)) == day.format(Date(now))) return fmtTime(ms)
+    return SimpleDateFormat("EEE", Locale.getDefault()).format(Date(ms)) + " " + fmtTime(ms)
+}
+
 /**
  * A selectable text control (TV/Nav item, TV/Settings option). Focused = accent fill +
  * on-accent; Selected = surface-hi + a 4×24 accent bar at its left (on-accent when also
@@ -240,7 +249,7 @@ class NavItem(ctx: Context, icon: Int?, label: String, private val restBg: Int?,
         row.addView(this.label)
         row.setPadding(ctx.px(if (iconView != null) 14 else 40), 0, ctx.px(if (iconView != null) 14 else 40), 0)
         addView(row, LayoutParams(WRAP, MATCH, Gravity.START or Gravity.CENTER_VERTICAL))
-        addView(bar, LayoutParams(ctx.px(4), ctx.px(24), Gravity.START or Gravity.CENTER_VERTICAL))
+        addView(bar, LayoutParams(ctx.px(4), ctx.px(24), Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = ctx.px(6) })
         setOnFocusChangeListener { _, _ -> refresh() }
         refresh()
     }
@@ -255,15 +264,48 @@ class NavItem(ctx: Context, icon: Int?, label: String, private val restBg: Int?,
         val ctx = context
         val f = isFocused
         background = when {
-            f -> rounded(ctx.color(R.color.accent), ctx.pxf(12))
-            chosen -> rounded(ctx.color(R.color.surface_hi), ctx.pxf(12))
-            restBg != null -> rounded(ctx.color(restBg), ctx.pxf(12))
+            f -> rounded(ctx.color(R.color.accent), ctx.pxf(16))
+            chosen -> rounded(ctx.color(R.color.surface_hi), ctx.pxf(16))
+            restBg != null -> rounded(ctx.color(restBg), ctx.pxf(16))
             else -> null
         }
         val fg = ctx.color(when { f -> R.color.on_accent; chosen -> R.color.text; else -> restFg })
         iconView?.imageTintList = ColorStateList.valueOf(fg)
         label.setTextColor(fg)
         bar.visibility = if (chosen) VISIBLE else INVISIBLE
-        bar.setBackgroundColor(ctx.color(if (f) R.color.on_accent else R.color.accent))
+        bar.background = rounded(ctx.color(if (f) R.color.on_accent else R.color.accent), ctx.pxf(2))
+    }
+}
+
+/**
+ * TV/Settings option (Figma 8:62): a 72 px pill, padding 44, Label text. Rest `surface` +
+ * `text-dim`; Selected `surface-hi` + `text` with a 4×24 accent bar centred 6 px above the
+ * bottom; Focused `accent` + `on-accent` (the bar turns `on-accent` when also selected).
+ */
+@SuppressLint("ViewConstructor")
+class SettingsOption(ctx: Context, label: String) : FrameLayout(ctx) {
+    private val bar = View(ctx)
+    val label: TextView = ctx.text(label, Type.LABEL).oneLine()
+
+    var chosen: Boolean = false
+        set(v) { field = v; refresh() }
+
+    init {
+        isFocusable = true
+        isClickable = true
+        setPadding(ctx.px(44), 0, ctx.px(44), 0)
+        addView(this.label, LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        addView(bar, LayoutParams(ctx.px(24), ctx.px(4), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ctx.px(6) })
+        setOnFocusChangeListener { _, _ -> refresh() }
+        refresh()
+    }
+
+    fun refresh() {
+        val ctx = context
+        val f = isFocused
+        background = rounded(ctx.color(when { f -> R.color.accent; chosen -> R.color.surface_hi; else -> R.color.surface }), ctx.pxf(36))
+        label.setTextColor(ctx.color(when { f -> R.color.on_accent; chosen -> R.color.text; else -> R.color.text_dim }))
+        bar.visibility = if (chosen) VISIBLE else INVISIBLE
+        bar.background = rounded(ctx.color(if (f) R.color.on_accent else R.color.accent), ctx.pxf(2))
     }
 }

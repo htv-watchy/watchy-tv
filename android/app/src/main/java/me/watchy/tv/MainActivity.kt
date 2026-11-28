@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host {
             putExtra("index", list.indexOfFirst { it.id == c.id })
             putExtra("urls", list.map { it.url }.toTypedArray())
             putExtra("titles", list.map { "${it.game} · ${it.provider}" }.toTypedArray())
+            putExtra("roles", list.map { BroadcastPicker.roleLabel(it) }.toTypedArray())
         })
     }
 

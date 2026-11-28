@@ -85,7 +85,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         }, lp(MATCH).apply { bottomMargin = ctx.px(24) })
         addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(ctx.text("Today", Type.OVERLINE, R.color.text_faint), lp(labelW))
+            addView(ctx.text("Channel", Type.OVERLINE, R.color.text_faint), lp(labelW))
             addView(header, lp(0, ctx.px(48)).apply { weight = 1f })
         }, lp(MATCH))
         addView(View(ctx).apply { setBackgroundColor(ctx.color(R.color.stroke)) }, lp(MATCH, ctx.px(2)).apply { bottomMargin = ctx.px(12) })
@@ -146,10 +146,9 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
     private fun detail(c: Channel, p: Programme?) {
         dTitle.text = p?.let { Games.title(it) } ?: c.game
         dMeta.text = buildString {
-            append(c.provider)
+            append(feedLabel(c))
             if (p != null) {
-                append("  ·  ${fmtTime(p.s)} – ${fmtTime(p.e)}")
-                if (p.soon || System.currentTimeMillis() < p.s) append("  ·  Starting soon") else append("  ·  Live")
+                append("  ·  ${Games.title(p)}, ${fmtTime(p.s)} – ${fmtTime(p.e)}")
                 if (!p.d.isNullOrBlank()) append("\n${p.d}")
             }
         }
@@ -188,7 +187,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
             val (c, progs) = rows[pos]
             val ctx = h.root.context
             h.game.text = c.game
-            h.prov.text = c.provider
+            h.prov.text = feedLabel(c)
             h.icon.removeAllViews()
             h.icon.addView(ctx.avatar(c.provider, ctx.px(72)), FrameLayout.LayoutParams(MATCH, MATCH))
 
@@ -212,7 +211,12 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
                 }
                 val title = p?.let { Games.title(it) } ?: c.game
                 cell.addView(ctx.text(title, Type.MATCHUP_S).oneLine().apply { duplicateParentStateIfFocused(ctx) })
-                val meta = if (p == null) "Live stream" else if (p.soon) "Starting soon" else "${fmtTime(p.s)} – ${fmtTime(p.e)}"
+                val meta = when {
+                    p == null -> "Live stream"
+                    p.soon -> "Starting soon"
+                    now in p.s..p.e -> "Live · ${fmtTime(p.s)} – ${fmtTime(p.e)}"
+                    else -> "${fmtTime(p.s)} – ${fmtTime(p.e)}"
+                }
                 cell.addView(ctx.text(meta, Type.CAPTION, R.color.text_dim).oneLine().apply { duplicateParentStateIfFocused(ctx) }, lp().apply { topMargin = ctx.px(6) })
                 h.row.addView(cell)
             }
@@ -220,6 +224,9 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         }
     }
 }
+
+/** Channel label line: "Home · Sportsnet West". */
+private fun feedLabel(c: Channel) = "${BroadcastPicker.roleLabel(c)} · ${c.provider}"
 
 /** TV/Guide cell: Rest `surface`, Now `surface-hi` with an `accent-dim` edge, Focused `accent`. */
 private fun cellBg(ctx: Context) = StateListDrawable().apply {

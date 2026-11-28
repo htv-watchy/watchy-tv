@@ -322,7 +322,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         inner.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             addView(ctx.text(g.title, Type.MATCHUP).oneLine())
-            addView(ctx.text(g.start?.let(::fmtTime) ?: "Now", Type.BODY_S, R.color.text_dim).oneLine(), lp().apply { topMargin = ctx.px(4) })
+            addView(ctx.text(g.start?.let { fmtDayTime(it) } ?: "Now", Type.BODY_S, R.color.text_dim).oneLine(), lp().apply { topMargin = ctx.px(4) })
         }, LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.START).apply { leftMargin = ctx.px(16); rightMargin = ctx.px(16); bottomMargin = ctx.px(16) })
 
         val card = FrameLayout(ctx).apply {
@@ -331,7 +331,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
             isClickable = true
             setPadding(ctx.px(RING_OUT), ctx.px(RING_OUT), ctx.px(RING_OUT), ctx.px(RING_OUT))
             foreground = ctx.focusRing(16)
-            contentDescription = "${g.title}, ${if (g.live) "live" else "soon"}${g.start?.let { ", " + fmtTime(it) } ?: ""}"
+            contentDescription = "${g.title}, ${if (g.live) "live" else "soon"}${g.start?.let { ", " + fmtDayTime(it) } ?: ""}"
             addView(inner, LayoutParams(MATCH, MATCH))
             setOnClickListener { host.play(g.feeds.first()) }
         }

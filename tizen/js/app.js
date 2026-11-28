@@ -1464,8 +1464,10 @@
       if (mode === "app") { rcStop(); stop(); signOutLocal(); showSignin(); }
       return;
     }
-    // 4409: replaced by another socket of this device; 4429: rate limited. Both wait 60 s.
-    rcRetry(code === 4409 || code === 4429 ? 60000 : null);
+    // 4409: replaced by another socket of this device. Stop; the next rcStart reconnects.
+    if (code === 4409) return;
+    // 4429: rate limited. Wait 60 s.
+    rcRetry(code === 4429 ? 60000 : null);
   }
 
   // Reconnect after ms, or after the next backoff step (1, 2, 5, 10, 30, 60 s, +-20 % jitter).

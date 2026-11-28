@@ -43,4 +43,12 @@ Accept: 1920×1080 Dark splash frames (start, shown, handoff) with Brand/App ico
 | ID | Agent | Files | Status |
 | A6.1 | canvas-designer | Figma Screens page; flow.md | done |
 
-Phase status: all tasks in review, waiting on Marcus's approval of the Figma designs. Linear issues stay In Review until then.
+## A7 · Streaming-style TV Home and navigation (Linear POO-30)
+Status: in-progress   Depends: A3, A4   Session: cloud-1
+Accept: Home rebuilt around a large hero (featured or live game, Watch + Broadcasts actions) and D-pad rows of game art (Live now, Up next, by team; left/right within a row, up/down between rows); slim left nav rail (Home, Guide, Settings) that expands when focused, replacing the top tabs on Home, Guide and Settings; broadcast picker over the hero; consistent with the Watchy App file's streaming-style mobile Home (29:1290) and Game sheet (30:1304); Ice roles only; tiles keep the 6 px ring + 6 px gap + 1.04 zoom; conventions only, no other app's look or assets; prototype updated; a11y PASS and review APPROVE re-run (A5 reopened).
+| ID | Agent | Files | Status |
+| A7.1 | canvas-designer | Figma components: nav rail, hero, art card, row header, broadcast picker | in-progress |
+| A7.2 | canvas-designer | Figma screens: Home states, Guide, Settings, Update; prototype; flow.md | todo |
+| A7.3 | color-designer | bindings audit; tokens.md §5/§6 | todo |
+| A7.4 | a11y-designer | a11y notes; a11y.md | todo |
+| A7.5 | design-reviewer | review notes; review.md | todo |

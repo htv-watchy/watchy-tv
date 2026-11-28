@@ -66,6 +66,7 @@ class RemoteHub(private val app: Application) : Application.ActivityLifecycleCal
     private var addrs: List<String> = emptyList()
     private var nsdListener: NsdManager.RegistrationListener? = null
     private var lastMismatch = 0L
+    private var relayRetried = false
     private val greeted = HashSet<String>()
     private val names = HashMap<String, String>()
     private var statePending = false
@@ -88,7 +89,7 @@ class RemoteHub(private val app: Application) : Application.ActivityLifecycleCal
         override fun onKeyMismatch() { main.post { refetchAfterMismatch() } }
     })
 
-    private val relay = RemoteRelay(app.api.http, RemoteRelay.relayUrl(BuildConfig.AUTH_ORIGIN), object : RemoteRelay.Listener {
+    private val relay: RemoteRelay = RemoteRelay(app.api.http, RemoteRelay.relayUrl(BuildConfig.AUTH_ORIGIN), object : RemoteRelay.Listener {
         override fun onReady(deviceId: String) { main.post { if (running) sendState() } }
         override fun onMessage(from: String, msg: JSONObject) {
             val cmd = RemoteCommand.parse(msg) ?: return
@@ -119,6 +120,7 @@ class RemoteHub(private val app: Application) : Application.ActivityLifecycleCal
 
     private fun start() {
         running = true
+        relayRetried = false
         greeted.clear(); names.clear()
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope = s
@@ -189,7 +191,16 @@ class RemoteHub(private val app: Application) : Application.ActivityLifecycleCal
         if (!running) return
         net.execute { relay.stop() }
         scope?.launch {
-            try { app.api.refresh() }
+            try {
+                app.api.refresh()
+                // Still signed in: rejoin once per foreground session (a second rejection leaves the relay off).
+                val token = app.api.auth.token
+                if (!relayRetried && token != null) {
+                    relayRetried = true
+                    val n = deviceName(); val l = lan()
+                    net.execute { relay.start(token, n, l) }
+                }
+            }
             catch (e: CancellationException) { throw e }
             catch (e: AuthException) { toSignIn() }
             catch (e: Exception) { /* offline: keep the session; the relay stays off until the next start */ }

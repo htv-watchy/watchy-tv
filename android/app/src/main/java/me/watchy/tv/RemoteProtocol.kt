@@ -65,7 +65,8 @@ class ReceiverHandshake(private val creds: RemoteCreds, val nonce: String = Remo
         val mac = msg.str("mac") ?: return HandshakeResult.Fail(BAD_MAC)
         val r = creds.deviceId
         val m1 = RemoteCrypto.b64url(RemoteCrypto.hmac(creds.key, "watchy-remote-v1|controller|$nonce|$nc|$r"))
-        if (!RemoteCrypto.same(mac, m1)) return HandshakeResult.Fail(BAD_MAC)
+        // MACs are accepted with or without padding.
+        if (!RemoteCrypto.same(mac.trimEnd('='), m1)) return HandshakeResult.Fail(BAD_MAC)
         val m2 = RemoteCrypto.b64url(RemoteCrypto.hmac(creds.key, "watchy-remote-v1|receiver|$nonce|$nc|$c"))
         val session = RemoteCrypto.hmac(creds.key, "watchy-remote-v1|session|$nonce|$nc")
         val name = (msg.opt("name") as? String)?.trim()?.ifEmpty { null }
@@ -109,7 +110,7 @@ class FrameCodec(private val session: ByteArray) {
         if (dot < 0) throw FrameException("bad_mac")
         val mac = frame.substring(0, dot)
         val json = frame.substring(dot + 1)
-        if (!RemoteCrypto.same(mac, RemoteCrypto.b64url(RemoteCrypto.hmac(session, json)))) throw FrameException("bad_mac")
+        if (!RemoteCrypto.same(mac.trimEnd('='), RemoteCrypto.b64url(RemoteCrypto.hmac(session, json)))) throw FrameException("bad_mac")
         val msg = try { JSONObject(json) } catch (e: JSONException) { throw FrameException("bad_mac") }
         val seq = (msg.opt("seq") as? Number)?.toDouble()
         if (seq == null || seq.isNaN() || seq != Math.floor(seq) || seq <= inSeq) throw FrameException("replay")

@@ -10,6 +10,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -36,7 +37,9 @@ class RemoteServer(
 
     private var socket: ServerSocket? = null
     private var timer: ScheduledExecutorService? = null
-    private val peers = ConcurrentHashMap.newKeySet<Peer>()
+    // Collections.newSetFromMap: ConcurrentHashMap.newKeySet is API 24 (minSdk 23).
+    private val peers: MutableSet<Peer> = Collections.newSetFromMap(ConcurrentHashMap<Peer, Boolean>())
+    private val slots = Any()
     private val failures = HashMap<String, ArrayDeque<Long>>()
 
     /** Bound port, 0 when stopped. */
@@ -67,7 +70,7 @@ class RemoteServer(
         }
         runCatching { ss?.close() }
         t?.shutdownNow()
-        for (p in peers.toList()) p.shutdown()
+        for (p in ArrayList(peers)) p.shutdown()
         peers.clear()
         synchronized(failures) { failures.clear() }
     }
@@ -100,7 +103,7 @@ class RemoteServer(
 
     private fun tick() {
         val t = now()
-        for (p in peers.toList()) {
+        for (p in ArrayList(peers)) {
             when {
                 p.closed -> peers.remove(p)
                 p.closeSentAt > 0 -> if (t - p.closeSentAt >= CLOSE_GRACE_MS) p.shutdown()
@@ -232,11 +235,14 @@ class RemoteServer(
                     return false
                 }
                 is HandshakeResult.Ok -> {
-                    if (authed() >= MAX_CONTROLLERS) { peer.close(1013, "busy"); return false }
-                    peer.text(r.reply)
                     val dc = DirectConn(r.controllerId, peer.address, peer)
-                    peer.codec = FrameCodec(r.session)
-                    peer.conn = dc
+                    // Check and claim a slot together, so two handshakes finishing at once can't admit a 5th.
+                    val admitted = synchronized(slots) {
+                        if (authed() >= MAX_CONTROLLERS) false
+                        else { peer.codec = FrameCodec(r.session); peer.conn = dc; true }
+                    }
+                    if (!admitted) { peer.close(1013, "busy"); return false }
+                    peer.text(r.reply)
                     listener.onConnected(dc, r.name)
                     return true
                 }

@@ -19,6 +19,11 @@ class FormatTest {
         assertTrue(s.endsWith(" " + fmtTime(later)))
     }
 
+    @Test fun matchupUsesTeamCodes() {
+        val c = Channel("x", 1, "", "CGY @ EDM", "Feed", "CGY", "EDM")
+        assertEquals("CGY @ EDM", BroadcastPicker.matchup(Game("CGY @ EDM", listOf(c), null, null, true, null)))
+    }
+
     @Test fun matchupFallsBackToTitle() {
         val c = Channel("x", 1, "", "Main event", "Feed", null, null)
         assertEquals("Main event", BroadcastPicker.matchup(Game("Main event", listOf(c), null, null, true, null)))

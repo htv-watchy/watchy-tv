@@ -6,7 +6,7 @@ object Assets {
 
     fun isTeam(c: String?) = c != null && c in TEAMS
 
-    /** Team nicknames for the hero title ("Flames at Oilers") and by-team rows. Same table in tizen/js/app.js. */
+    /** Team nicknames for by-team rows ("Oilers"). Same table in tizen/js/app.js. */
     val TEAM_NAMES = mapOf(
         "ANA" to "Ducks", "BOS" to "Bruins", "BUF" to "Sabres", "CAR" to "Hurricanes", "CBJ" to "Blue Jackets",
         "CGY" to "Flames", "CHI" to "Blackhawks", "COL" to "Avalanche", "DAL" to "Stars", "DET" to "Red Wings",

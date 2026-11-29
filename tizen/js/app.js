@@ -5,7 +5,7 @@
   var SEP = " · ";
   var SLOT = 30 * 60000, SPAN = 6 * SLOT;
   var TEAMS = "ANA BOS BUF CAR CBJ CGY CHI COL DAL DET EDM FLA LAK MIN MTL NJD NSH NYI NYR OTT PHI PIT SEA SJS STL TBL TOR UTA VAN VGK WPG WSH".split(" ");
-  // Nicknames for hero titles ("Flames at Oilers"). Same table on Android.
+  // Nicknames for by-team rows ("Oilers"). Same table on Android.
   var TEAM_NAMES = {
     ANA: "Ducks", BOS: "Bruins", BUF: "Sabres", CAR: "Hurricanes", CBJ: "Blue Jackets", CGY: "Flames", CHI: "Blackhawks",
     COL: "Avalanche", DAL: "Stars", DET: "Red Wings", EDM: "Oilers", FLA: "Panthers", LAK: "Kings", MIN: "Wild",
@@ -500,8 +500,9 @@
     return games;
   }
 
+  // Shared naming rule: Home (hero, cards, picker) uses three-letter codes, "EDM @ SEA".
   function heroTitle(g) {
-    return TEAM_NAMES[g.away] && TEAM_NAMES[g.home] && g.away !== g.home ? TEAM_NAMES[g.away] + " at " + TEAM_NAMES[g.home] : g.title;
+    return TEAM_NAMES[g.away] && TEAM_NAMES[g.home] && g.away !== g.home ? g.away + " @ " + g.home : g.title;
   }
   function matchupText(g) { return g.away && g.home ? g.away + " @ " + g.home : g.title; }
   // The programme on air, when its title says more than the matchup (a period, a show name).

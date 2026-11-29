@@ -30,7 +30,7 @@ private fun api(path: String) = BuildConfig.AUTH_ORIGIN.trimEnd('/') + path
 /** A canned server reply. offline = the connection fails before any reply. */
 private class Canned(val code: Int, val json: String = "", val offline: Boolean = false)
 
-/** Fake key.zuxi.me: answers by exact URL, records every request in order. */
+/** Fake watchy.zuxi.me: answers by exact URL, records every request in order. */
 private class FakeServer : Interceptor {
     val routes = HashMap<String, Canned>()
     private val received = LinkedBlockingQueue<Request>()

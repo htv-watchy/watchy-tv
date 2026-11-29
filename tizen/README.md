@@ -1,7 +1,7 @@
 # Watchy for Samsung TV (Tizen 2.4+)
 
 A Tizen web app with the same Home and Guide screens as the Android TV app. Users sign in
-on key.zuxi.me (`AUTH_ORIGIN`): by scanning a QR code or typing a short code on their phone,
+on watchy.zuxi.me (`AUTH_ORIGIN`): by scanning a QR code or typing a short code on their phone,
 or with username and password. The TV keeps a device token (`watchy.token`), never the
 password, and gets the stream key from `/api/refresh` on each launch; the app then reads the playlist and guide straight from the stream server and plays
 streams with Samsung's built-in AVPlay player. Plain ES5 JavaScript with no build step, so it

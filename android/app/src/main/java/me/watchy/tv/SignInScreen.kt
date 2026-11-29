@@ -32,7 +32,7 @@ class SignInScreen(ctx: Context) : FrameLayout(ctx) {
         addView(qrImage, LayoutParams(MATCH, MATCH))
     }
     private val scan = ctx.text("Scan with your phone's camera", Type.BODY_L).apply { gravity = Gravity.CENTER }
-    private val opens = ctx.text("Opens the Watchy app or key.zuxi.me", Type.BODY, R.color.text_dim).apply { gravity = Gravity.CENTER }
+    private val opens = ctx.text("Opens the Watchy app or " + BuildConfig.AUTH_ORIGIN.removePrefix("https://").removePrefix("http://").trimEnd('/'), Type.BODY, R.color.text_dim).apply { gravity = Gravity.CENTER }
     private val goTo = ctx.text("Or go to", Type.BODY_L, R.color.text_dim)
     private val uri = ctx.text("", Type.BODY_L, R.color.accent)
     private val enter = ctx.text("and enter this code", Type.BODY_L, R.color.text_dim)

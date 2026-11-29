@@ -15,7 +15,7 @@ class ApiException(msg: String) : Exception(msg)
 class AuthException(msg: String) : Exception(msg)
 
 /**
- * Session and feeds. Sign-in lives in [Auth] (key.zuxi.me v2, v1 fallback); the playlist and
+ * Session and feeds. Sign-in lives in [Auth] (watchy.zuxi.me v2, v1 fallback); the playlist and
  * guide come straight from the stream server (`feeds` from the auth response when present).
  */
 class Api(ctx: Context) {

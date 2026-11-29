@@ -5,7 +5,7 @@
 #   release v<version> with all installers attached. Installed apps update themselves
 #   from the latest release.
 #
-# No stream key is built into any app: users sign in through https://key.zuxi.me (QR code + short code,
+# No stream key is built into any app: users sign in through https://watchy.zuxi.me (QR code + short code,
 # or username and password).
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions). PRs build without them;

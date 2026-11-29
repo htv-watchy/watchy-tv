@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
+import java.io.IOException
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -68,6 +69,27 @@ class Api(ctx: Context) {
     suspend fun guide(): Guide = withContext(Dispatchers.Default) {
         val xml = fetch("guide.xml")
         Guide(System.currentTimeMillis(), parseXmltv(xml))
+    }
+
+    /**
+     * Game descriptions from the key backend (`GET {AUTH_ORIGIN}/api/previews` with the device
+     * token). 401: signed out (session cleared), AuthException. Anything else that fails (no token,
+     * offline, other status, bad body) is an empty list: the hero just shows no description.
+     */
+    suspend fun previews(): List<Preview> = withContext(Dispatchers.IO) {
+        val token = auth.token ?: return@withContext emptyList()
+        val req = try {
+            Request.Builder().url("${BuildConfig.AUTH_ORIGIN.trimEnd('/')}/api/previews")
+                .header("Authorization", "Bearer $token").get().build()
+        } catch (e: IllegalArgumentException) { return@withContext emptyList() }
+        val (code, body) = try {
+            http.newCall(req).execute().use { r -> r.code to r.body?.string().orEmpty() }
+        } catch (e: IOException) { return@withContext emptyList() }
+        when (code) {
+            200 -> Previews.parse(body)
+            401 -> { auth.clear(); throw AuthException("Signed out") }
+            else -> emptyList()
+        }
     }
 
     companion object {

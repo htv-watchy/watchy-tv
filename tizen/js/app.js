@@ -97,7 +97,7 @@
     ' <div id="home" class="view">',
     '  <div id="hero"><div id="hero-art"></div><div class="hero-scrim"></div><div class="hero-fade"></div>',
     '   <div id="hero-eyebrow"><span id="hero-badge" class="badge live">LIVE</span><span id="hero-over" class="over"></span></div>',
-    '   <div id="hero-title"></div><div id="hero-meta"></div>',
+    '   <div id="hero-title"></div><div id="hero-meta"></div><div id="hero-desc"></div>',
     '   <div id="hero-btns"><div id="h-watch" class="btn pri f" data-key="h-watch"><i data-ic="play" data-sz="32"></i><span>Watch</span></div>',
     '<div id="h-bcast" class="btn sec f" data-key="h-bcast"><i data-ic="list" data-sz="28"></i><span>Broadcasts</span></div></div>',
     '  </div>',
@@ -587,7 +587,7 @@
   }
 
   // ---------- state ----------
-  var channels = [], programmes = [], loaded = false, error = null, lastSig = "", keyAtLoad = "";
+  var channels = [], programmes = [], previews = [], loaded = false, error = null, lastSig = "", keyAtLoad = "";
 
   function refresh(first) {
     get("playlist", function (err, text) {
@@ -602,12 +602,63 @@
         if (!e2) programmes = parseXmltv(xml);
         loaded = true;
         render(first);
+        loadPreviews();
       });
     });
   }
 
+  // ---------- game previews (key backend GET /api/previews, watchy/docs/game-previews.md) ----------
+  // 401: signed out. Any other failure: no descriptions.
+  function loadPreviews() {
+    var t = token();
+    if (!t) { previews = []; return; }
+    xhr("GET", ORIGIN + "/api/previews", null, t, function (st, j) {
+      if (mode !== "app") return;
+      if (st === 401) { stop(); signOutLocal(); showSignin(); return; }
+      previews = st === 200 ? parsePreviews(j) : [];
+      render(false);
+    });
+  }
+  // "2026-11-29T03:00:00.000Z" (millis optional) -> ms, or null.
+  function parseIso(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z$/.exec(trim(String(s || "")));
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? Math.round(parseFloat(m[7]) * 1000) : 0);
+  }
+  function pvStr(v) { return typeof v === "string" && trim(v) ? trim(v) : null; }
+  function parsePreviews(j) {
+    var out = [], list = j && j.previews, i;
+    if (!list || typeof list.length !== "number") return out;
+    for (i = 0; i < list.length; i++) {
+      var o = list[i] || {}, start = parseIso(o.start);
+      var away = pvStr(o.away), home = pvStr(o.home), matchup = pvStr(o.matchup);
+      if (!away || !home || !matchup || start === null) continue;
+      out.push({ away: away, home: home, start: start, matchup: matchup, streaks: pvStr(o.team_streaks), notes: pvStr(o.player_notes) });
+    }
+    return out;
+  }
+  // Same away and home codes; the start closest to the game's (or now).
+  function matchPreview(list, g, now) {
+    if (!g || !g.away || !g.home) return null;
+    var at = g.start || now || Date.now(), best = null, bd = 0, a = g.away.toUpperCase(), h = g.home.toUpperCase();
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.away.toUpperCase() !== a || p.home.toUpperCase() !== h) continue;
+      var d = Math.abs(p.start - at);
+      if (!best || d < bd) { best = p; bd = d; }
+    }
+    return best;
+  }
+  function previewLine1(p) { return p.matchup + SEP + fmtTime(p.start); }
+  function previewBody(p) {
+    var parts = [];
+    if (p.streaks) parts.push(p.streaks);
+    if (p.notes) parts.push(p.notes);
+    return parts.join(" ");
+  }
+
   function render(force) {
-    var sig = JSON.stringify([channels, programmes, error, loaded, Math.floor(Date.now() / SLOT)]);
+    var sig = JSON.stringify([channels, programmes, previews, error, loaded, Math.floor(Date.now() / SLOT)]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
     var keep = focused && focused.getAttribute("data-key");
@@ -741,7 +792,11 @@
   function layoutHome() {
     tx($("rows"), "translateY(" + (homeMode === "rows" ? 284 - homeRow * ROW_H : 762) + "px)");
     for (var i = 0; i < homeRows.length; i++) homeRows[i].el.className = "row" + (homeMode === "rows" && i < homeRow ? " above" : "");
-    $("hero").className = homeMode === "rows" ? "back" : "";
+    heroClass();
+  }
+  var heroPv = false;   // the shown game has a description (#hero.pv moves the text up for it)
+  function heroClass() {
+    $("hero").className = (homeMode === "rows" ? "back" : "") + (heroPv ? (homeMode === "rows" ? " pv" : "pv") : "");
   }
 
   function fillHero(g, back) {
@@ -750,7 +805,10 @@
     setText(b, g.live ? "LIVE" : "SOON");
     setText($("hero-over"), back ? "NHL" : g.live ? "NHL" + SEP + "FEATURED" : "STARTING SOON");
     setText($("hero-title"), heroTitle(g));
-    setText($("hero-meta"), heroMeta(g));
+    var p = matchPreview(previews, g, Date.now()), body = p ? previewBody(p) : "";
+    setText($("hero-meta"), p ? previewLine1(p) : heroMeta(g));
+    setText($("hero-desc"), body);
+    if (heroPv !== !!body) { heroPv = !!body; heroClass(); }
     var k = g.title + "|" + g.away + "|" + g.home;
     if (k !== heroKey) { heroKey = k; setArt($("hero-art"), g); }
   }
@@ -4071,6 +4129,7 @@ var qrcode = function() {
     streamUrl: streamUrl, channelKey: channelKey, preferredFormat: preferredFormat,
     refreshSession: refreshSession, loginPassword: loginPassword, doSignOut: doSignOut, get: get,
     startCode: startCode, signedIn: signedIn, token: token,
+    parsePreviews: parsePreviews, matchPreview: matchPreview, previewLine1: previewLine1, previewBody: previewBody,
     remote: { start: rcStart, stop: rcStop, state: rcState, handle: rcHandle } };
   launch();
 })();

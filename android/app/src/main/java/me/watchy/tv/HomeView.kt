@@ -70,6 +70,9 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
     private val overline = ctx.text("", Type.OVERLINE).oneLine()
     private val title = ctx.text("", Type.DISPLAY).oneLine()
     private val meta = ctx.text("", Type.BODY, R.color.text_dim).oneLine()
+    // Game description (team streaks, player notes): up to 3 lines, ellipsized, only with a preview.
+    private val desc = ctx.text("", Type.BODY).multiline(3).apply { visibility = GONE }
+    private val heroText = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val watch = TvButton(ctx, "Watch", primary = true, icon = R.drawable.ic_ph_play, iconSize = 32)
     private val broadcasts = TvButton(ctx, "Broadcasts", primary = false, icon = R.drawable.ic_ph_list_bullets)
     private val actions = LinearLayout(ctx).apply {
@@ -88,8 +91,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         addView(View(ctx).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, ctx.color(R.color.bg)))
         }, LayoutParams(MATCH, ctx.px(160), Gravity.BOTTOM))
-        addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
+        addView(heroText.apply {
             addView(LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(badgeView, lp().apply { marginEnd = ctx.px(16) })
@@ -97,7 +99,8 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
             })
             addView(title, lp(ctx.px(1400)).apply { topMargin = ctx.px(20) })
             addView(meta, lp(ctx.px(1400)).apply { topMargin = ctx.px(12) })
-        }, flp(WRAP, WRAP).apply { leftMargin = ctx.px(56); topMargin = ctx.px(232) })
+            addView(desc, lp(ctx.px(1300)).apply { topMargin = ctx.px(12) })
+        }, flp(WRAP, WRAP).apply { leftMargin = ctx.px(56); topMargin = ctx.px(TEXT_TOP) })
         addView(actions, flp(WRAP, WRAP).apply { leftMargin = ctx.px(56); topMargin = ctx.px(470) })
     }
 
@@ -377,6 +380,16 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         hero.animate().translationY(if (c) -context.pxf(190) else 0f).setDuration(200).start()
         if (!c) rows.forEach { it.view.animate().alpha(1f).setDuration(150).start() }
         shown?.let { overline.text = overlineFor(it) }
+        applyDesc()
+    }
+
+    /** The description shows in the hero only (not as the rows backdrop); the text moves up 120 px to fit 3 lines above the buttons. */
+    private fun applyDesc() {
+        val on = !compact && desc.text.isNotEmpty()
+        desc.visibility = if (on) VISIBLE else GONE
+        val p = heroText.layoutParams as FrameLayout.LayoutParams
+        val top = context.px(if (on) TEXT_TOP - 120 else TEXT_TOP)
+        if (p.topMargin != top) { p.topMargin = top; heroText.layoutParams = p }
     }
 
     // ---- Hero content
@@ -401,7 +414,10 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         badgeView.background = rounded(ctx.color(if (live) R.color.live else R.color.soon), ctx.pxf(8))
         overline.text = overlineFor(g)
         title.text = heroTitle(g)
-        meta.text = metaLine(g)
+        val pv = g.preview
+        meta.text = if (pv != null) Previews.line1(pv) else metaLine(g)
+        desc.text = pv?.let { Previews.body(it) }.orEmpty()
+        applyDesc()
     }
 
     private fun overlineFor(g: Game) = when {
@@ -448,6 +464,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
     val rowNames: List<String> get() = rows.map { it.name }
 
     companion object {
+        private const val TEXT_TOP = 232         // hero badge/title/meta column (112 with a description)
         private const val ROW_TOP = 762          // first row header in the full hero layout
         private const val ROW_TOP_COMPACT = 284  // focused row header under the 420 px backdrop
         private const val MAX_SLOT = 2           // cards 0..2 of the viewport fit inside x ≤ 1800

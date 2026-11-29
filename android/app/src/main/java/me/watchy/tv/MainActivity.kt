@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
     private var page = Page.HOME
     private var channels: List<Channel> = emptyList()
     private var guide: Guide? = null
+    private var previews: List<Preview> = emptyList()
     private var loaded = false
     private var refresh: Job? = null
     private var loading: Job? = null
@@ -75,7 +76,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
 
     private fun render() {
         when (page) {
-            Page.HOME -> home.bind(if (loaded) Games.build(channels, guide) else null)
+            Page.HOME -> home.bind(if (loaded) Games.build(channels, guide, previews) else null)
             Page.GUIDE -> guideView.bind(if (loaded) channels else null, guide)
             Page.SETTINGS -> {}
         }
@@ -116,6 +117,9 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
         try {
             channels = api.channels()
             guide = runCatching { api.guide() }.getOrNull() ?: guide
+            // A 401 is AuthException (handled below); any other failure means no descriptions.
+            previews = try { api.previews() } catch (e: CancellationException) { throw e }
+                catch (e: AuthException) { throw e } catch (e: Exception) { emptyList() }
             home.error = null
         } catch (e: CancellationException) {
             throw e

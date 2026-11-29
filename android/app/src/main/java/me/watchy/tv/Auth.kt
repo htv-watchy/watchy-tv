@@ -305,12 +305,13 @@ class Auth internal constructor(
         clear()
     }
 
-    /** Forgets token, remote key, base, secret, feeds and any v1 password. Keeps the username and settings. */
+    /** Forgets token, remote key, base, secret, feeds, any v1 password and the synced account cache. Keeps the username and settings. */
     fun clear() {
         tokens.set(null)
         remoteKeys.set(null)
         prefs.edit().remove(TokenStore.KEY).remove(TokenStore.REMOTE_KEY).remove("base").remove("secret")
             .remove("feed_playlist").remove("feed_guide").remove("password").apply()
+        Account.clear(prefs)
     }
 
     companion object {

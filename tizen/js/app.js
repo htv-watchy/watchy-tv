@@ -35,13 +35,111 @@
   function show(e, on) { if (on) rmClass(e, "hidden"); else addClass(e, "hidden"); }
   function tx(e, v) { e.style.webkitTransform = e.style.transform = v; }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  // Clock time in the account's synced time_format: "7:05 PM" or "19:05".
   function fmtTime(ms) {
     var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    if (me.prefs.time_format === "24h") return pad(h) + ":" + pad(m);
     return ((h % 12) || 12) + ":" + pad(m) + (h < 12 ? " AM" : " PM");
   }
   function trim(s) { return (s || "").replace(/^\s+|\s+$/g, ""); }
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  // ---------- account: synced profile + prefs (watchy docs/pi-auth-service.md -> Profile, avatar and preferences) ----------
+  // Read-only on TV. GET /api/me/profile and /api/me/prefs with the token on launch/sign-in and when
+  // the app comes back; the last answers are cached (watchy.me.profile, .prefs, .avatar = image data URL)
+  // for first paint and offline. 401 signs out; anything else keeps the cache. Twin of watchy-web
+  // src/lib/profile.ts + prefs.ts and Android Account.kt.
+  var AV_TONES = ["#0B6BC4", "#7A3FC2", "#B3261E", "#0A7A5A", "#A34A00", "#3D5A80"];
+  var AV_ICONS = {
+    "hockey": "M224,148H132.75L41.14,40.23A12,12,0,0,0,22.86,55.77l95.16,112,.06.07L156.46,213A20,20,0,0,0,171.7,220H224a20,20,0,0,0,20-20V168A20,20,0,0,0,224,148Zm-70.85,24H180v24h-6.45ZM220,196H204V172h16Zm-66.34-83.77,61.2-72a12,12,0,0,1,18.28,15.54l-61.2,72a12,12,0,1,1-18.28-15.54Zm-44.14,70.45a12,12,0,0,0-16.91,1.37L82.45,196H76V171.93A12,12,0,0,0,74.7,148H32a20,20,0,0,0-20,20v32a20,20,0,0,0,20,20H84.3A20,20,0,0,0,99.54,213l11.35-13.36A12,12,0,0,0,109.52,182.68ZM36,172H52v24H36Z",
+    "trophy": "M232,60H212V48a12,12,0,0,0-12-12H56A12,12,0,0,0,44,48V60H24A20,20,0,0,0,4,80V96a44.05,44.05,0,0,0,44,44h.77A84.18,84.18,0,0,0,116,195.15V212H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24H140V195.11c30.94-4.51,56.53-26.2,67-55.11h1a44.05,44.05,0,0,0,44-44V80A20,20,0,0,0,232,60ZM28,96V84H44v28c0,1.21,0,2.41.09,3.61A20,20,0,0,1,28,96Zm160,15.1c0,33.33-26.71,60.65-59.54,60.9A60,60,0,0,1,68,112V60H188ZM228,96a20,20,0,0,1-16.12,19.62c.08-1.5.12-3,.12-4.52V84h16Z",
+    "star": "M243,96a20.33,20.33,0,0,0-17.74-14l-56.59-4.57L146.83,24.62a20.36,20.36,0,0,0-37.66,0L87.35,77.44,30.76,82A20.45,20.45,0,0,0,19.1,117.88l43.18,37.24-13.2,55.7A20.37,20.37,0,0,0,79.57,233L128,203.19,176.43,233a20.39,20.39,0,0,0,30.49-22.15l-13.2-55.7,43.18-37.24A20.43,20.43,0,0,0,243,96ZM172.53,141.7a12,12,0,0,0-3.84,11.86L181.58,208l-47.29-29.08a12,12,0,0,0-12.58,0L74.42,208l12.89-54.4a12,12,0,0,0-3.84-11.86L41.2,105.24l55.4-4.47a12,12,0,0,0,10.13-7.38L128,41.89l21.27,51.5a12,12,0,0,0,10.13,7.38l55.4,4.47Z",
+    "lightning": "M219.71,117.38a12,12,0,0,0-7.25-8.52L161.28,88.39l10.59-70.61a12,12,0,0,0-20.64-10l-112,120a12,12,0,0,0,4.31,19.33l51.18,20.47L84.13,238.22a12,12,0,0,0,20.64,10l112-120A12,12,0,0,0,219.71,117.38ZM113.6,203.55l6.27-41.77a12,12,0,0,0-7.41-12.92L68.74,131.37,142.4,52.45l-6.27,41.77a12,12,0,0,0,7.41,12.92l43.72,17.49Z",
+    "fire": "M177.62,159.6a52,52,0,0,1-34,34,12.2,12.2,0,0,1-3.6.55,12,12,0,0,1-3.6-23.45,28,28,0,0,0,18.32-18.32,12,12,0,0,1,22.9,7.2ZM220,144a92,92,0,0,1-184,0c0-28.81,11.27-58.18,33.48-87.28a12,12,0,0,1,17.9-1.33L107.07,74.5,127,19.89a12,12,0,0,1,18.94-5.12C168.2,33.25,220,82.85,220,144Zm-24,0c0-41.71-30.61-78.39-52.52-99.29l-20.21,55.4a12,12,0,0,1-19.63,4.5L80.71,82.36C67,103.38,60,124.06,60,144a68,68,0,0,0,136,0Z",
+    "snowflake": "M227.65,149.14a12,12,0,0,1-8.79,14.51l-20.67,5.08,5.4,20.16a12,12,0,0,1-23.18,6.22l-7.29-27.2L140,148.78V187l20.48,20.48a12,12,0,0,1-17,17L128,209l-15.51,15.52a12,12,0,0,1-17-17L116,187V148.78L82.88,167.91l-7.29,27.2a12,12,0,0,1-23.18-6.22l5.4-20.16-20.67-5.08a12,12,0,1,1,5.72-23.3l27.89,6.85L104,128,70.75,108.8l-27.89,6.85A11.8,11.8,0,0,1,40,116a12,12,0,0,1-2.85-23.65l20.67-5.08-5.4-20.16a12,12,0,0,1,23.18-6.22l7.29,27.2L116,107.21V69L95.52,48.48a12,12,0,0,1,17-17L128,47l15.51-15.52a12,12,0,1,1,17,17L140,69v38.24l33.12-19.12,7.29-27.2a12,12,0,0,1,23.18,6.22l-5.4,20.16,20.67,5.08A12,12,0,0,1,216,116a11.8,11.8,0,0,1-2.87-.35l-27.89-6.85L152,128l33.25,19.2,27.89-6.85A12,12,0,0,1,227.65,149.14Z",
+    "rocket": "M156,228a12,12,0,0,1-12,12H112a12,12,0,0,1,0-24h32A12,12,0,0,1,156,228ZM128,116a16,16,0,1,0-16-16A16,16,0,0,0,128,116Zm99.53,40.7-12.36,55.63a19.9,19.9,0,0,1-12.88,14.53A20.16,20.16,0,0,1,195.6,228a19.87,19.87,0,0,1-12.29-4.27L157.17,204H98.83L72.69,223.74A19.87,19.87,0,0,1,60.4,228a20.16,20.16,0,0,1-6.69-1.15,19.9,19.9,0,0,1-12.88-14.53L28.47,156.7a20.1,20.1,0,0,1,4.16-17.14l27.83-33.4A127,127,0,0,1,69.11,69.7c13.27-33.25,37-54.1,46.64-61.52a20,20,0,0,1,24.5,0c9.6,7.42,33.37,28.27,46.64,61.52a127,127,0,0,1,8.65,36.46l27.83,33.4A20.1,20.1,0,0,1,227.53,156.7ZM101.79,180h52.42c19.51-35.7,23-69.78,10.39-101.4C154.4,53,136.2,35.9,128,29.12,119.8,35.9,101.6,53,91.4,78.6,78.78,110.22,82.28,144.3,101.79,180Zm-22.55,8.72a168,168,0,0,1-16.92-47.3l-10,12,10.58,47.64Zm124.43-35.31-10-12a168,168,0,0,1-16.92,47.3l16.33,12.33Z",
+    "crown": "M252,80a32,32,0,1,0-60,15.45l-20.86,25.66L150.82,74.4a32,32,0,1,0-45.64,0L84.87,121.11,64,95.45a32,32,0,1,0-35,15.78l14,84.06A19.94,19.94,0,0,0,62.78,212H193.22A19.94,19.94,0,0,0,213,195.29l14-84.06A32.05,32.05,0,0,0,252,80Zm-32-8a8,8,0,1,1-8,8A8,8,0,0,1,220,72ZM128,44a8,8,0,1,1-8,8A8,8,0,0,1,128,44ZM36,72a8,8,0,1,1-8,8A8,8,0,0,1,36,72ZM189.83,188H66.17L55.29,122.78l23.4,28.79A12,12,0,0,0,88,156a12.87,12.87,0,0,0,1.63-.11,12,12,0,0,0,9.37-7.1L127.18,84l.82,0,.82,0L157,148.79a12,12,0,0,0,9.37,7.1A12.87,12.87,0,0,0,168,156a12,12,0,0,0,9.31-4.43l23.4-28.79Z",
+    "ghost": "M116,116a16,16,0,1,1-16-16A16,16,0,0,1,116,116Zm40-16a16,16,0,1,0,16,16A16,16,0,0,0,156,100Zm72,20v96a12,12,0,0,1-19.6,9.29L186.67,207.5l-21.74,17.79a12,12,0,0,1-15.2,0L128,207.5l-21.73,17.79a12,12,0,0,1-15.2,0L69.33,207.5,47.6,225.29A12,12,0,0,1,28,216V120a100,100,0,0,1,200,0Zm-24,0a76,76,0,0,0-152,0v70.68l9.73-8a12,12,0,0,1,15.2,0L98.67,200.5l21.73-17.79a12,12,0,0,1,15.2,0l21.73,17.79,21.74-17.79a12,12,0,0,1,15.2,0l9.73,8Z",
+    "cat": "M223.65,29.53a20,20,0,0,0-21.79,4.34c-.2.2-.39.4-.57.61l-15,17.3a115.34,115.34,0,0,0-116.5,0l-15-17.3c-.18-.21-.37-.41-.57-.61A20,20,0,0,0,20,48v88c0,55.14,48.45,100,108,100s108-44.86,108-100V48A20,20,0,0,0,223.65,29.53ZM212,136c0,38.22-31.35,69.93-72,75.21V197l12.49-12.49a12,12,0,0,0-17-17L128,175l-7.51-7.52a12,12,0,0,0-17,17L116,197v14.24c-40.65-5.28-72-37-72-75.21V58.74L58.54,75.47a12,12,0,0,0,16.21,1.76A86,86,0,0,1,96,65.74V88a12,12,0,0,0,24,0V60.35q4-.35,8-.35t8,.35V88a12,12,0,0,0,24,0V65.74a86.2,86.2,0,0,1,21.25,11.49,12,12,0,0,0,16.21-1.76L212,58.74Zm-112,4a16,16,0,1,1-16-16A16,16,0,0,1,100,140Zm88,0a16,16,0,1,1-16-16A16,16,0,0,1,188,140Z",
+    "dog": "M108,136a16,16,0,1,1-16-16A16,16,0,0,1,108,136Zm56-16a16,16,0,1,0,16,16A16,16,0,0,0,164,120Zm68.24,26.18a20.42,20.42,0,0,1-8.41,1.85,19.59,19.59,0,0,1-3.83-.39V184a44.05,44.05,0,0,1-44,44H80a44.05,44.05,0,0,1-44-44V147.63a19,19,0,0,1-3.85.39,20.31,20.31,0,0,1-8.39-1.84,19.71,19.71,0,0,1-11.4-21.9l16.42-88A20,20,0,0,1,53.29,20.59l.47.13,52,15.27h44.54l52-15.27.47-.13a20,20,0,0,1,24.51,15.72l16.42,88A19.71,19.71,0,0,1,232.24,146.18Zm-60-91.63L217,112.42,204.44,45.09ZM39,112.42,83.76,54.55l-32.2-9.46ZM196,184V124.48L146.11,60H109.89L60,124.48V184a20,20,0,0,0,20,20h36v-7l-12.48-12.49a12,12,0,0,1,17-17L128,175l7.51-7.52a12,12,0,0,1,17,17L140,197v7h36A20,20,0,0,0,196,184Z",
+    "bird": "M176,72a16,16,0,1,1-16-16A16,16,0,0,1,176,72Zm68,8a12,12,0,0,1-5.34,10L220,102.42V120A108.12,108.12,0,0,1,112,228H24A20,20,0,0,1,8.41,195.5l.15-.18L92,95.18V76.89C92,41.28,120.57,12.17,155.69,12H156a63.94,63.94,0,0,1,60.58,43.29L238.66,70A12,12,0,0,1,244,80Zm-33.63,0-10.69-7.13a12,12,0,0,1-5-7A40,40,0,0,0,156,36h-.19c-21.95.11-39.8,18.45-39.8,40.89V99.52a12,12,0,0,1-2.79,7.69L32.57,204H53.05l69.74-83.68a12,12,0,1,1,18.43,15.36L84.29,204H112a84.09,84.09,0,0,0,84-84V96a12,12,0,0,1,5.35-10Z",
+    "smiley": "M178.39,158c-11,19.06-29.39,30-50.39,30s-39.36-10.93-50.39-30a12,12,0,0,1,20.78-12c3.89,6.73,12.91,18,29.61,18s25.72-11.28,29.61-18a12,12,0,1,1,20.78,12ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128ZM92,124a16,16,0,1,0-16-16A16,16,0,0,0,92,124Zm72-32a16,16,0,1,0,16,16A16,16,0,0,0,164,92Z",
+    "popcorn": "M232.28,71.32a12,12,0,0,0-7-3.25,48,48,0,0,0-55.19-31,48,48,0,0,0-84.24,0,48,48,0,0,0-55.19,31A12,12,0,0,0,20.32,82.75L50.87,212.58A19.92,19.92,0,0,0,70.34,228H185.66a19.92,19.92,0,0,0,19.47-15.42L235.68,82.75A12,12,0,0,0,232.28,71.32ZM76,60a23.68,23.68,0,0,1,11.23,2.79,12,12,0,0,0,17.35-8,24,24,0,0,1,46.84,0,12,12,0,0,0,17.35,8A23.68,23.68,0,0,1,180,60a24,24,0,0,1,21.78,13.87l-33.13,9.46L135.43,70.05a19.89,19.89,0,0,0-14.86,0L87.35,83.33,54.22,73.87A24,24,0,0,1,76,60Zm25.13,43.67L128,92.92l26.87,10.75L141.49,204h-27ZM48.36,97.16l28.78,8.22L90.29,204H73.5ZM182.5,204H165.71l13.15-98.62,28.78-8.22Z",
+    "game-controller": "M176,116H152a12,12,0,0,1,0-24h24a12,12,0,0,1,0,24ZM104,92h-4V88a12,12,0,0,0-24,0v4H72a12,12,0,0,0,0,24h4v4a12,12,0,0,0,24,0v-4h4a12,12,0,0,0,0-24ZM244.76,202.94a40,40,0,0,1-61,5.35,7,7,0,0,1-.53-.56L144.67,164H111.33L72.81,207.73c-.17.19-.35.38-.53.56A40,40,0,0,1,4.62,173.05a1.18,1.18,0,0,1,0-.2L21,88.79A63.88,63.88,0,0,1,83.88,36H172a64.08,64.08,0,0,1,62.93,52.48,1.8,1.8,0,0,1,0,.19l16.36,84.17a1.77,1.77,0,0,1,0,.2A39.74,39.74,0,0,1,244.76,202.94ZM172,140a40,40,0,0,0,0-80H83.89A39.9,39.9,0,0,0,44.62,93.06a1.55,1.55,0,0,0,0,.21l-16.34,84a16,16,0,0,0,13,18.44,16.07,16.07,0,0,0,13.86-4.21L96.9,144.07a12,12,0,0,1,9-4.07Zm55.76,37.31-7-35.95a63.84,63.84,0,0,1-44.27,22.46l24.41,27.72a16,16,0,0,0,26.85-14.23Z",
+    "heart": "M178,36c-20.09,0-37.92,7.93-50,21.56C115.92,43.93,98.09,36,78,36a66.08,66.08,0,0,0-66,66c0,72.34,105.81,130.14,110.31,132.57a12,12,0,0,0,11.38,0C138.19,232.14,244,174.34,244,102A66.08,66.08,0,0,0,178,36Zm-5.49,142.36A328.69,328.69,0,0,1,128,210.16a328.69,328.69,0,0,1-44.51-31.8C61.82,159.77,36,131.42,36,102A42,42,0,0,1,78,60c17.8,0,32.7,9.4,38.89,24.54a12,12,0,0,0,22.22,0C145.3,69.4,160.2,60,178,60a42,42,0,0,1,42,42C220,131.42,194.18,159.77,172.51,178.36Z"
+  };
+  var PREF_DEFAULTS = { autoplay: true, start_muted: false, auto_switch: true, preferred_feed: "any", time_format: "12h", start_view: "home", favourite_teams: [] };
+  var PREF_ENUMS = { preferred_feed: ["any", "home", "away"], time_format: ["12h", "24h"], start_view: ["home", "schedule", "guide"] };
+  function readJSON(k) { var v = load(k); if (!v) return null; try { return JSON.parse(v); } catch (e) { return null; } }
+  function normPrefs(o) {
+    var out = {}, k, i;
+    o = o && typeof o === "object" ? o : {};
+    for (k in PREF_DEFAULTS) if (PREF_DEFAULTS.hasOwnProperty(k)) out[k] = PREF_DEFAULTS[k];
+    out.favourite_teams = [];
+    var b = ["autoplay", "start_muted", "auto_switch"];
+    for (i = 0; i < b.length; i++) if (typeof o[b[i]] === "boolean") out[b[i]] = o[b[i]];
+    for (k in PREF_ENUMS) if (PREF_ENUMS.hasOwnProperty(k) && PREF_ENUMS[k].indexOf(o[k]) >= 0) out[k] = o[k];
+    var t = o.favourite_teams;
+    if (t && typeof t.length === "number") for (i = 0; i < t.length && out.favourite_teams.length < 12; i++) {
+      var c = typeof t[i] === "string" ? trim(t[i]).toUpperCase() : "";
+      if (c && out.favourite_teams.indexOf(c) < 0) out.favourite_teams.push(c);
+    }
+    return out;
+  }
+  function normAvatar(a) {
+    if (a && a.kind === "icon" && typeof a.icon === "string" && AV_ICONS.hasOwnProperty(a.icon)) return { kind: "icon", icon: a.icon };
+    if (a && a.kind === "image" && typeof a.url === "string" && /^\/api\/me\/avatar\?v=[0-9a-f]{16}$/.test(a.url)) return { kind: "image", url: a.url };
+    return { kind: "letter" };
+  }
+  function normProfile(o) {
+    o = o && typeof o === "object" ? o : {};
+    var n = typeof o.display_name === "string" ? trim(o.display_name) : "";
+    return { display_name: n || null, avatar: normAvatar(o.avatar) };
+  }
+  var me = { profile: normProfile(readJSON("watchy.me.profile")), prefs: normPrefs(readJSON("watchy.me.prefs")), img: readJSON("watchy.me.avatar"), gen: 0 };
+  function meReset() {
+    me.gen++;
+    me.profile = normProfile(null); me.prefs = normPrefs(null); me.img = null;
+    store("watchy.me.profile", null); store("watchy.me.prefs", null); store("watchy.me.avatar", null);
+  }
+  function meUser() { return load("watchy.user") || ""; }
+  function meName() { return me.profile.display_name || meUser(); }
+  // h = h * 31 + code in unsigned 32-bit (exact in doubles; no Math.imul on old Tizen), then % 6.
+  function avatarToneIdx(u) {
+    var h = 0;
+    for (var i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) % 4294967296;
+    return h % AV_TONES.length;
+  }
+  function avatarLetter(name) {
+    var s = trim(name);
+    if (!s) return "?";
+    var c = s.charCodeAt(0), first = c >= 0xD800 && c <= 0xDBFF && s.length > 1 ? s.substr(0, 2) : s.charAt(0);
+    return first.toUpperCase();
+  }
+  function favouriteFirst(items, teamsOf, fav) {
+    if (!fav || !fav.length) return items;
+    var a = [], b = [], i, j;
+    for (i = 0; i < items.length; i++) {
+      var t = teamsOf(items[i]), hit = false;
+      for (j = 0; j < t.length; j++) if (t[j] && fav.indexOf(t[j]) >= 0) hit = true;
+      (hit ? a : b).push(items[i]);
+    }
+    return a.concat(b);
+  }
+  // The feed Watch plays: the first one for the preferred side (home/away), else the first.
+  function pickFeed(g, side) {
+    side = side || me.prefs.preferred_feed;
+    var want = side === "home" ? 0 : side === "away" ? 1 : -1;
+    if (want >= 0) for (var i = 0; i < g.feeds.length; i++) if (role(g.feeds[i]) === want) return g.feeds[i];
+    return g.feeds[0];
+  }
+  function prefsSummary(p) {
+    var feed = p.preferred_feed === "home" ? "home broadcast" : p.preferred_feed === "away" ? "away broadcast" : "recommended";
+    return "Favourite teams: " + (p.favourite_teams.length ? p.favourite_teams.join(", ") : "none") +
+      "  \u00b7  Times: " + (p.time_format === "24h" ? "24-hour" : "12-hour") +
+      "  \u00b7  Watch plays: " + feed + "  \u00b7  Opens on: " + (p.start_view === "guide" ? "Guide" : "Home");
+  }
 
   // ---------- icons: Phosphor Bold (MIT), viewBox 256, fill currentColor ----------
   var SVGNS = "http://www.w3.org/2000/svg";
@@ -68,7 +166,7 @@
     s.setAttribute("width", size); s.setAttribute("height", size);
     s.setAttribute("fill", "currentColor"); s.setAttribute("class", "ic");
     var p = document.createElementNS(SVGNS, "path");
-    p.setAttribute("d", ICONS[name]);
+    p.setAttribute("d", ICONS[name] || AV_ICONS[name]);
     s.appendChild(p);
     return s;
   }
@@ -112,7 +210,10 @@
     '  <div class="empty msg" id="guide-empty"></div>',
     ' </div>',
     ' <div id="settings" class="view hidden">',
-    '  <div id="s-body"><div class="s-sec">PLAYBACK</div><div class="s-title">Stream format</div>',
+    '  <div id="s-body"><div class="s-sec">ACCOUNT</div>',
+    '   <div id="s-me"><div id="s-av" class="av"></div><div id="s-who"><div id="s-name"></div><div id="s-user"></div></div></div>',
+    '   <div id="s-prefs"></div><div id="s-change"></div>',
+    '   <div class="s-sec s-sec2">PLAYBACK</div><div class="s-title">Stream format</div>',
     '   <div id="s-formats"><div class="opt f" id="fmt-auto" data-key="fmt-auto">Auto</div><div class="opt f" id="fmt-fmp4" data-key="fmt-fmp4">fMP4</div><div class="opt f" id="fmt-ts" data-key="fmt-ts">MPEG-TS</div></div>',
     '   <div id="s-hint"></div><div id="s-device"></div></div>',
     ' </div>',
@@ -124,6 +225,7 @@
     ' <div id="nav-home" class="nav f" data-key="nav-home"><i data-ic="home" data-sz="28"></i><span>Home</span></div>',
     ' <div id="nav-guide" class="nav f" data-key="nav-guide"><i data-ic="guide" data-sz="28"></i><span>Guide</span></div>',
     ' <div id="nav-settings" class="nav f" data-key="nav-settings"><i data-ic="settings" data-sz="28"></i><span>Settings</span></div>',
+    ' <div id="rail-me"><div id="rail-av" class="av"></div><span id="rail-name"></span></div>',
     ' <div id="nav-signout" class="nav f" data-key="nav-signout"><i data-ic="signout" data-sz="28"></i><span>Sign out</span></div>',
     '</div>',
     '<div id="signin" class="hidden">',
@@ -219,6 +321,7 @@
   function signOutLocal() {
     var ks = ["token", "secret", "base", "pass", "playlist", "guide"];
     for (var i = 0; i < ks.length; i++) store("watchy." + ks[i], null);
+    meReset();
   }
   // Any 200 app success body: {token?, base, secret, username, feeds?}. Never stores a password.
   function saveSession(j) {
@@ -620,6 +723,91 @@
       render(false);
     });
   }
+  // ---------- account sync (see the account block at the top) ----------
+  function meAuthLost() { signOutLocal(); if (mode === "app") { stop(); showSignin(); } }
+  function syncMe() {
+    var t = token();
+    if (!t) return;
+    var g = ++me.gen, left = 2, changed = false;
+    function done() { if (--left || g !== me.gen) return; if (changed) applyMe(); meImage(); }
+    function one(path, norm, key, field) {
+      xhr("GET", ORIGIN + path, null, t, function (st, j) {
+        if (g !== me.gen) return;
+        if (st === 401) { me.gen++; meAuthLost(); return; }
+        if (st === 200 && j && typeof j === "object") {
+          var v = norm(j), sv = JSON.stringify(v);
+          if (sv !== JSON.stringify(me[field])) { me[field] = v; store(key, sv); changed = true; }
+        }
+        done();
+      });
+    }
+    one("/api/me/profile", normProfile, "watchy.me.profile", "profile");
+    one("/api/me/prefs", normPrefs, "watchy.me.prefs", "prefs");
+  }
+  // Uploaded picture: fetched with the token (an <img> can't send it) and kept as a data URL by its
+  // URL (which changes with the image, ?v=...). Failures leave the letter.
+  function meImage() {
+    var a = me.profile.avatar, t = token(), g = me.gen;
+    if (a.kind !== "image" || !t || (me.img && me.img.url === a.url)) return;
+    var x = new XMLHttpRequest();
+    try {
+      x.open("GET", ORIGIN + a.url, true);
+      x.responseType = "arraybuffer";
+      x.timeout = 20000;
+      x.setRequestHeader("Authorization", "Bearer " + t);
+    } catch (e) { return; }
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || g !== me.gen || x.status !== 200 || !x.response) return;
+      var type = (x.getResponseHeader("Content-Type") || "").split(";")[0];
+      if (!/^image\/(png|jpeg|webp)$/.test(type)) return;
+      var bytes = new Uint8Array(x.response), bin = "", i;
+      for (i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, bytes.length)));
+      var data = "data:" + type + ";base64," + btoa(bin);
+      me.img = { url: a.url, data: data };
+      if (data.length < 1000000) store("watchy.me.avatar", JSON.stringify(me.img));
+      applyMe();
+    };
+    try { x.send(); } catch (e2) {}
+  }
+  function fillAvatar(box, size) {
+    var a = me.profile.avatar, name = meName();
+    box.innerHTML = "";
+    box.style.background = AV_TONES[avatarToneIdx(meUser())];
+    box.style.width = box.style.height = size + "px";
+    function letter() {
+      box.innerHTML = "";
+      var l = el("span", "av-l", avatarLetter(name));
+      l.style.fontSize = Math.round(size * 0.42) + "px";
+      l.style.lineHeight = size + "px";
+      box.appendChild(l);
+    }
+    if (a.kind === "image" && me.img && me.img.url === a.url) {
+      var im = el("img");
+      im.onerror = letter;
+      im.src = me.img.data;
+      box.appendChild(im);
+    } else if (a.kind === "icon") box.appendChild(icon(a.icon, Math.round(size * 0.55)));
+    else letter();
+  }
+  // Rail (avatar, name while open) and Settings -> Account.
+  function renderMe() {
+    var ra = $("rail-av"), sa = $("s-av");
+    if (ra) fillAvatar(ra, 56);
+    if ($("rail-name")) setText($("rail-name"), meName());
+    if (sa) fillAvatar(sa, 96);
+    if ($("s-name")) setText($("s-name"), meName());
+    if ($("s-user")) { setText($("s-user"), meUser()); show($("s-user"), !!(me.profile.display_name && meUser())); }
+    if ($("s-prefs")) setText($("s-prefs"), prefsSummary(me.prefs));
+    if ($("s-change")) setText($("s-change"), "Change your name, picture and preferences in the Watchy app on your phone or at " +
+      ORIGIN.replace(/^https?:\/\//, "") + "/settings.");
+  }
+  function applyMe() {
+    renderMe();
+    if (mode !== "app") return;
+    tick();
+    render(false);
+  }
+
   // "2026-11-29T03:00:00.000Z" (millis optional) -> ms, or null.
   function parseIso(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z$/.exec(trim(String(s || "")));
@@ -659,7 +847,7 @@
   }
 
   function render(force) {
-    var sig = JSON.stringify([channels, programmes, previews, error, loaded, Math.floor(Date.now() / SLOT)]);
+    var sig = JSON.stringify([channels, programmes, previews, error, loaded, Math.floor(Date.now() / SLOT), me.prefs]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
     var keep = focused && focused.getAttribute("data-key");
@@ -693,7 +881,7 @@
   var games = [], featured = null, homeRows = [], rowScroll = {}, homeMode = "hero", homeRow = 0, heroKey = "";
 
   function renderHome() {
-    var gs = buildGames(channels, programmes), i, k;
+    var gs = favouriteFirst(buildGames(channels, programmes), function (g) { return [g.away, g.home]; }, me.prefs.favourite_teams), i, k;
     games = gs;
     var rowsEl = $("rows");
     rowsEl.innerHTML = "";
@@ -708,14 +896,16 @@
       return;
     }
     show($("home-msg"), false); show($("hero"), true); show(rowsEl, true);
+    // First live game (a favourite's when there is one), else the next game.
     featured = gs[0];
+    for (i = 0; i < gs.length; i++) if (gs[i].live) { featured = gs[i]; break; }
     show($("h-watch"), featured.live);
 
     var live = [], next = [], defs = [];
     for (i = 0; i < gs.length; i++) (gs[i].live ? live : next).push(gs[i]);
     if (live.length) defs.push({ id: "live", title: "Live now", games: live });
     if (next.length) defs.push({ id: "next", title: "Up next", games: next });
-    // By-team rows: teams with 2+ games, in order of their first game, at most 6.
+    // By-team rows: teams with 2+ games, favourite teams first, then in order of their first game, at most 6.
     var byTeam = {}, order = [];
     for (i = 0; i < gs.length; i++) {
       var t = [gs[i].away, gs[i].home];
@@ -725,6 +915,7 @@
         byTeam[t[k]].push(gs[i]);
       }
     }
+    order = favouriteFirst(order, function (t) { return [t]; }, me.prefs.favourite_teams);
     for (i = 0, k = 0; i < order.length && k < 6; i++) if (byTeam[order[i]].length >= 2) {
       defs.push({ id: "team-" + order[i], title: TEAM_NAMES[order[i]] || order[i], games: byTeam[order[i]] });
       k++;
@@ -769,7 +960,7 @@
     card.appendChild(badge(g));
     card.appendChild(el("div", "c-m", matchupText(g)));
     card.appendChild(el("div", "c-t", g.start ? fmtTime(g.start) : (g.live ? "Live now" : "")));
-    card.onenter = function () { play(g.feeds[0]); };
+    card.onenter = function () { play(pickFeed(g)); };
     card.onfocusin2 = function () { focusRowCard(r, c); };
     card.onmove = function (dir) { return cardMove(r, c, dir); };
     return card;
@@ -847,7 +1038,7 @@
   }
   $("h-watch").onfocusin2 = heroFocused;
   $("h-bcast").onfocusin2 = heroFocused;
-  $("h-watch").onenter = function () { if (featured) play(featured.feeds[0]); };
+  $("h-watch").onenter = function () { if (featured) play(pickFeed(featured)); };
   $("h-bcast").onenter = function () { if (featured) openPicker(featured); };
   $("h-watch").onmove = function (d) {
     if (d === KEY.RIGHT) setFocus($("h-bcast"));
@@ -1130,6 +1321,7 @@
   // ---------- settings: Stream format ----------
   function renderSettings() {
     var cur = formatSetting();
+    renderMe();
     for (var k in FORMATS) if (FORMATS.hasOwnProperty(k)) {
       var o = $("fmt-" + k);
       o.className = "opt f" + (k === cur ? " sel" : "") + (focused === o ? " focus" : "");
@@ -1807,7 +1999,7 @@
       if (mode === "signin") siStop();
       rcStop();
     } else if (mode === "signin" && !passView) siResume();
-    else if (mode === "app") rcStart();
+    else if (mode === "app") { rcStart(); syncMe(); }
   });
 
   // ---------- vendored: QR Code Generator for JavaScript, Kazuhiko Arase (MIT) ----------
@@ -4106,7 +4298,7 @@ var qrcode = function() {
   function tick() { setText($("clock"), fmtTime(Date.now())); }
   var appStarted = false;   // intervals are set up once (the player has its own `started`)
   function start() {
-    showTab("home");
+    showTab(me.prefs.start_view === "guide" ? "guide" : "home");
     homeMode = "hero";
     render(true);
     refresh(true);
@@ -4126,7 +4318,9 @@ var qrcode = function() {
     show($("signin"), false);
     show($("views"), true); show($("rail"), true);
     blurAll();
+    renderMe();
     start();
+    syncMe();
     offerUpdate();
     rcStart();
     rcChanged();
@@ -4164,6 +4358,8 @@ var qrcode = function() {
     refreshSession: refreshSession, loginPassword: loginPassword, doSignOut: doSignOut, get: get,
     startCode: startCode, signedIn: signedIn, token: token,
     parsePreviews: parsePreviews, matchPreview: matchPreview, previewLine1: previewLine1, previewBody: previewBody,
+    me: me, syncMe: syncMe, normPrefs: normPrefs, normProfile: normProfile, avatarToneIdx: avatarToneIdx, avatarLetter: avatarLetter,
+    favouriteFirst: favouriteFirst, pickFeed: pickFeed, fmtTime: fmtTime, prefsSummary: prefsSummary,
     remote: { start: rcStart, stop: rcStop, state: rcState, handle: rcHandle } };
   launch();
 })();

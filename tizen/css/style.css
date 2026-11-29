@@ -63,6 +63,15 @@ body.playing #ui { display: none; }
 #rail.open .nav { width: 288px; }
 #rail.open .nav span { display: block; }
 #nav-home { top: 160px; } #nav-guide { top: 232px; } #nav-settings { top: 304px; } #nav-signout { top: 960px; }
+/* account avatar: letter, icon or picture on the username's tone (renderMe) */
+.av { position: relative; overflow: hidden; border-radius: 50%; color: #FFFFFF; text-align: center; }
+.av .ic { position: absolute; left: 50%; top: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); }
+.av img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.av-l { display: block; font-weight: 700; }
+#rail-me { position: absolute; left: 20px; top: 880px; height: 56px; white-space: nowrap; }
+#rail-av { display: inline-block; vertical-align: middle; width: 56px; height: 56px; }
+#rail-name { display: none; vertical-align: middle; margin-left: 16px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 28px; font-weight: 700; color: #A3B1C2; }
+#rail.open #rail-name { display: inline-block; }
 .nav.sel { background: #1B2533; color: #EEF4FA; }
 .nav.sel:before { content: ""; position: absolute; left: -10px; top: 20px; width: 4px; height: 24px; border-radius: 2px; background: #5AB4FF; }
 .nav.focus { background: #5AB4FF; color: #04111F; }
@@ -189,7 +198,15 @@ body.playing #ui { display: none; }
 .nowline { position: absolute; top: 0; width: 3px; height: 136px; background: #5AB4FF; z-index: 0; }
 
 /* settings */
-#s-body { position: absolute; left: 152px; right: 96px; top: 180px; }
+#s-body { position: absolute; left: 152px; right: 96px; top: 140px; }
+#s-me { margin-top: 24px; height: 96px; white-space: nowrap; }
+#s-av { display: inline-block; vertical-align: middle; width: 96px; height: 96px; }
+#s-who { display: inline-block; vertical-align: middle; margin-left: 24px; }
+#s-name { font-family: "Barlow Condensed", "PT Sans", sans-serif; font-weight: 600; font-size: 40px; line-height: 1.2; }
+#s-user { font-size: 24px; color: #A3B1C2; margin-top: 4px; }
+#s-prefs { color: #A3B1C2; margin-top: 24px; max-width: 1400px; }
+#s-change { font-size: 24px; color: #8391A3; margin-top: 12px; max-width: 1400px; }
+.s-sec2 { margin-top: 48px; }
 .s-sec { font-size: 24px; font-weight: 700; letter-spacing: .1em; color: #8391A3; }
 .s-title { font-size: 48px; line-height: 1.2; margin: 12px 0 24px; }
 .opt { position: relative; display: inline-block; margin-right: 16px; height: 72px; line-height: 72px; padding: 0 44px; border-radius: 36px; background: #121A24; font-size: 32px; font-weight: 700; color: #A3B1C2; }

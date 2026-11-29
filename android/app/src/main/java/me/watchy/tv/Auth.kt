@@ -103,7 +103,7 @@ internal class TokenStore(private val prefs: SharedPreferences, private val pref
 }
 
 /**
- * Sign-in v2 against key.zuxi.me (`AUTH_ORIGIN`): TV device flow, password with a device,
+ * Sign-in v2 against watchy.zuxi.me (`AUTH_ORIGIN`): TV device flow, password with a device,
  * token refresh and sign out, plus the v1 `/auth/key` fallback for backends without v2.
  * Session prefs (`watchy`): token_enc, base, secret, username, feed_playlist, feed_guide;
  * `password` only for a v1 session that hasn't been upgraded yet; remote_key_enc (the remote

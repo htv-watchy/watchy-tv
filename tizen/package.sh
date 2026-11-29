@@ -2,8 +2,8 @@
 # Builds the Tizen app into build/ and packages it as Watchy.wgt.
 #   ./package.sh                 -> build/Watchy.wgt (unsigned unless the Tizen CLI is installed)
 #   ./package.sh <profile>       -> signs with that Tizen Studio security profile
-# Env: VERSION (e.g. 2.0.0), AUTH_ORIGIN (sign-in v2, default https://key.zuxi.me),
-# AUTH_URL (v1 call, default https://key.zuxi.me/auth/key), UPDATE_REPO. Also writes watchy-tizen-ota.json,
+# Env: VERSION (e.g. 2.0.0), AUTH_ORIGIN (sign-in v2, default https://watchy.zuxi.me),
+# AUTH_URL (v1 call, default https://watchy.zuxi.me/auth/key), UPDATE_REPO. Also writes watchy-tizen-ota.json,
 # the over-the-air code update attached to each GitHub release.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -35,8 +35,8 @@ fi
 
 # Version comes from $VERSION (CI passes the release tag); no stream key is built in.
 VERSION=${VERSION:-0.0.0}; VERSION=${VERSION#v}
-AUTH_ORIGIN=${AUTH_ORIGIN:-https://key.zuxi.me}
-AUTH_URL=${AUTH_URL:-https://key.zuxi.me/auth/key}
+AUTH_ORIGIN=${AUTH_ORIGIN:-https://watchy.zuxi.me}
+AUTH_URL=${AUTH_URL:-https://watchy.zuxi.me/auth/key}
 UPDATE_REPO=${UPDATE_REPO:-htv-watchy/watchy-tv}
 cp js/boot.js "$OUT/js/"
 node -e 'process.stdout.write("var WATCHY_CONFIG = " + JSON.stringify({ auth: process.argv[1], origin: process.argv[5], version: process.argv[2], repo: process.argv[3], img: process.argv[4] }) + ";\n")' "$AUTH_URL" "$VERSION" "$UPDATE_REPO" "$IMG_EXT" "$AUTH_ORIGIN" > "$OUT/js/config.js"

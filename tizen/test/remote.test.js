@@ -8,8 +8,8 @@ var path = require("path");
 var vm = require("vm");
 
 var SRC = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-var ORIGIN = "https://key.zuxi.me";
-var RELAY = "wss://key.zuxi.me/api/remote/ws";
+var ORIGIN = "https://watchy.zuxi.me";
+var RELAY = "wss://watchy.zuxi.me/api/remote/ws";
 
 function makeEl() {
   var e = {

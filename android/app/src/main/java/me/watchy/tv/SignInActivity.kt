@@ -14,7 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Sign-in v2 (key.zuxi.me device flow): shows a QR and short code, polls until the phone
+ * Sign-in v2 (watchy.zuxi.me device flow): shows a QR and short code, polls until the phone
  * approves, then opens Home. "Use username and password" switches to the password form.
  * Polling stops whenever the screen is hidden and resumes with the same code on return.
  */

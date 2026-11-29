@@ -26,8 +26,8 @@ Releases are built by GitHub Actions (`.github/workflows/tv.yml`). Locally:
 ./gradlew assembleRelease -PappVersion=2.0.0
 ```
 
-Options: `-PauthOrigin=` (sign-in v2, default `https://key.zuxi.me`), `-PauthUrl=` (v1 fallback,
-default `https://key.zuxi.me/auth/key`), `-PupdateRepo=` (default
+Options: `-PauthOrigin=` (sign-in v2, default `https://watchy.zuxi.me`), `-PauthUrl=` (v1 fallback,
+default `https://watchy.zuxi.me/auth/key`), `-PupdateRepo=` (default
 `htv-watchy/watchy-tv`). For updates to install over an existing install, every release must be
 signed with the same key: CI uses `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` /
 `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` (see `../docs/releasing.md`).

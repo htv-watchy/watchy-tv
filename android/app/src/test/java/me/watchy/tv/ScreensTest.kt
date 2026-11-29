@@ -62,14 +62,14 @@ class ScreensTest {
 
     @Test fun signIn() {
         val v = SignInScreen(paparazzi.context)
-        val code = DeviceCode("dc", "WXYZ-2345", "https://key.zuxi.me/link", "https://key.zuxi.me/link?code=WXYZ2345", 600, 5)
+        val code = DeviceCode("dc", "WXYZ-2345", "https://watchy.zuxi.me/link", "https://watchy.zuxi.me/link?code=WXYZ2345", 600, 5)
         v.setCode(code, CodeState.WAITING, 581)
         paparazzi.snapshot(v)
     }
 
     @Test fun signInExpired() {
         val v = SignInScreen(paparazzi.context)
-        val code = DeviceCode("dc", "WXYZ-2345", "https://key.zuxi.me/link", "https://key.zuxi.me/link?code=WXYZ2345", 600, 5)
+        val code = DeviceCode("dc", "WXYZ-2345", "https://watchy.zuxi.me/link", "https://watchy.zuxi.me/link?code=WXYZ2345", 600, 5)
         v.setCode(code, CodeState.EXPIRED, 0)
         paparazzi.snapshot(v)
     }
@@ -82,7 +82,7 @@ class ScreensTest {
     }
 
     @Test fun qrEncodes() {
-        val qr = io.nayuki.qrcodegen.QrCode.encodeText("https://key.zuxi.me/link?code=WXYZ2345", io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM)
+        val qr = io.nayuki.qrcodegen.QrCode.encodeText("https://watchy.zuxi.me/link?code=WXYZ2345", io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM)
         org.junit.Assert.assertTrue(qr.size >= 21)
     }
 

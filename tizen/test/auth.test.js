@@ -7,7 +7,7 @@ var path = require("path");
 var vm = require("vm");
 
 var SRC = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-var ORIGIN = "https://key.zuxi.me";
+var ORIGIN = "https://watchy.zuxi.me";
 
 function makeEl(reg) {
   var e = {

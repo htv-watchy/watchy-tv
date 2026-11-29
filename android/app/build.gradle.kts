@@ -21,8 +21,8 @@ android {
         versionName = appVersion
         // Where the app signs in and where it looks for updates. No key is built in.
         // AUTH_ORIGIN: sign-in v2 (device code, password, refresh, sign out). AUTH_URL: the v1 fallback.
-        val authOrigin = ((project.findProperty("authOrigin") as String?) ?: "https://key.zuxi.me").trimEnd('/')
-        val authUrl = (project.findProperty("authUrl") as String?) ?: "https://key.zuxi.me/auth/key"
+        val authOrigin = ((project.findProperty("authOrigin") as String?) ?: "https://watchy.zuxi.me").trimEnd('/')
+        val authUrl = (project.findProperty("authUrl") as String?) ?: "https://watchy.zuxi.me/auth/key"
         val updateRepo = (project.findProperty("updateRepo") as String?) ?: "htv-watchy/watchy-tv"
         buildConfigField("String", "AUTH_ORIGIN", "\"$authOrigin\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")

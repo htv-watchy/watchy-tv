@@ -15,8 +15,8 @@
   };
   var MISSING = window.WATCHY_MISSING || [];
   var CFG = window.WATCHY_CONFIG || {};
-  var AUTH_URL = CFG.auth || "https://key.zuxi.me/auth/key";        // v1 call (legacy installs, v2 not deployed)
-  var ORIGIN = (CFG.origin || "https://key.zuxi.me").replace(/\/+$/, ""); // v2 routes: ORIGIN + /api/...
+  var AUTH_URL = CFG.auth || "https://watchy.zuxi.me/auth/key";        // v1 call (legacy installs, v2 not deployed)
+  var ORIGIN = (CFG.origin || "https://watchy.zuxi.me").replace(/\/+$/, ""); // v2 routes: ORIGIN + /api/...
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, CH_UP: 427, CH_DOWN: 428, PLAYPAUSE: 10252, PLAY: 415, PAUSE: 19, STOP: 413, IME_DONE: 65376, IME_CANCEL: 65385 };
   var T0 = Date.now();
 

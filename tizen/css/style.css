@@ -147,6 +147,14 @@ body.playing #ui { display: none; }
 .pk-row.focus { background: #5AB4FF; border-color: #5AB4FF; color: #04111F; }
 .pk-row.focus .tag { border-color: #04111F; color: #04111F; }
 .pk-row.focus .sub { color: #04111F; }
+/* Stream tags (HOME / AWAY / language), top right of a stream option, Barlow Condensed. */
+.stags { position: absolute; right: 16px; top: 12px; white-space: nowrap; }
+.stag { display: inline-block; margin-left: 8px; font-family: "Barlow Condensed", "PT Sans", sans-serif; font-weight: 600; font-size: 22px; line-height: 1; letter-spacing: .06em; padding: 5px 10px 4px; border: 2px solid #6B7A8E; border-radius: 8px; color: #A3B1C2; }
+.pk-row.focus .stag { border-color: #04111F; color: #04111F; }
+.pk-row .stags { top: 10px; }
+.pk-row.hastags .tag { top: 58px; }
+.g-label .stags { right: 16px; top: 24px; }
+.g-label .g.tagged { right: 150px; }
 #pk-hint { margin-top: 16px; text-align: right; font-size: 22px; color: #A3B1C2; }
 
 /* dialogs: sign-out confirm, update */

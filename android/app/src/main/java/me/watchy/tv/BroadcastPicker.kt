@@ -61,25 +61,21 @@ object BroadcastPicker {
     fun matchup(g: Game): String =
         if (Assets.teamName(g.away) != null && Assets.teamName(g.home) != null) "${g.away} @ ${g.home}" else g.title
 
-    /** "Home" / "Away" / "Other" from the feed's role (no language in the playlist). */
-    fun roleLabel(c: Channel) = when (Games.feedRole(c)) {
-        Games.Role.HOME -> "Home"
-        Games.Role.AWAY -> "Away"
-        Games.Role.OTHER -> "Other"
-    }
+    /** The stream's tags as text ("HOME FR"), or null when it has none (an English national feed). */
+    fun roleLabel(c: Channel): String? = StreamTags.tags(c).joinToString(" ").ifEmpty { null }
 }
 
 /**
  * TV/Broadcast row (Figma 34:287), 112 tall, radius 16. Rest `surface` + 2 px `stroke`;
  * Selected `surface-hi` + a 4×24 accent bar 12 px in; Focused `accent` + `on-accent`
- * (the bar turns `on-accent` when also selected). Avatar 72, provider (Label), role (Body S),
- * outlined Recommended tag on the first feed.
+ * (the bar turns `on-accent` when also selected). Avatar 72, broadcaster (Label), outlined
+ * Recommended tag on the first feed, and the stream tags (HOME / AWAY / language) in the top right corner.
  */
 @SuppressLint("ViewConstructor")
 private class BroadcastRow(ctx: Context, c: Channel, recommended: Boolean) : FrameLayout(ctx) {
     private val bar = View(ctx)
-    private val name: TextView = ctx.text(c.provider, Type.LABEL).oneLine()
-    private val role: TextView = ctx.text(BroadcastPicker.roleLabel(c), Type.BODY_S, R.color.text_dim).oneLine()
+    private val name: TextView = ctx.text(c.broadcaster, Type.LABEL).oneLine()
+    private val tags = StreamTagsView(ctx).apply { bind(c) }
     private val recTag: TextView? = if (recommended) ctx.text("Recommended", Type.BADGE, R.color.text_dim).apply {
         setPadding(ctx.px(14), ctx.px(6), ctx.px(14), ctx.px(6))
     } else null
@@ -90,18 +86,20 @@ private class BroadcastRow(ctx: Context, c: Channel, recommended: Boolean) : Fra
     init {
         isFocusable = true
         isClickable = true
-        contentDescription = "${c.provider}, ${BroadcastPicker.roleLabel(c)}${if (recommended) ", recommended" else ""}"
+        contentDescription = "${c.broadcaster}${StreamTags.spoken(c)?.let { ", $it" } ?: ""}${if (recommended) ", recommended" else ""}"
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.px(32), 0, ctx.px(32), 0)
-            addView(ctx.avatar(c.provider, ctx.px(72)), lp(ctx.px(72), ctx.px(72)).apply { marginEnd = ctx.px(24) })
-            addView(LinearLayout(ctx).apply {
+            addView(ctx.avatar(c.broadcaster, ctx.px(72)), lp(ctx.px(72), ctx.px(72)).apply { marginEnd = ctx.px(24) })
+            addView(name, lp(0, WRAP).apply { weight = 1f })
+            // Right edge: the stream tags on top, Recommended under them.
+            if (recTag != null || tags.visibility == VISIBLE) addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(name)
-                addView(role, lp().apply { topMargin = ctx.px(4) })
-            }, lp(0, WRAP).apply { weight = 1f })
-            recTag?.let { addView(it, lp().apply { marginStart = ctx.px(16) }) }
+                gravity = Gravity.END
+                if (tags.visibility == VISIBLE) addView(tags)
+                recTag?.let { addView(it, lp().apply { if (tags.visibility == VISIBLE) topMargin = ctx.px(8) }) }
+            }, lp().apply { marginStart = ctx.px(16); if (tags.visibility == VISIBLE) { gravity = Gravity.TOP; topMargin = ctx.px(16) } })
         }
         addView(row, LayoutParams(MATCH, MATCH))
         addView(bar, LayoutParams(ctx.px(4), ctx.px(24), Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = ctx.px(12) })
@@ -119,7 +117,7 @@ private class BroadcastRow(ctx: Context, c: Channel, recommended: Boolean) : Fra
             else -> rounded(ctx.color(R.color.surface), r, ctx.px(2), ctx.color(R.color.stroke))
         }
         name.setTextColor(ctx.color(if (f) R.color.on_accent else R.color.text))
-        role.setTextColor(ctx.color(if (f) R.color.on_accent else R.color.text_dim))
+        tags.setFocused(f)
         recTag?.setTextColor(ctx.color(if (f) R.color.on_accent else R.color.text_dim))
         recTag?.background = rounded(android.graphics.Color.TRANSPARENT, ctx.pxf(8), ctx.px(2), ctx.color(if (f) R.color.on_accent else R.color.stroke_strong))
         bar.visibility = if (chosen) VISIBLE else INVISIBLE

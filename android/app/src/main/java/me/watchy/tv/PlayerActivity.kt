@@ -342,8 +342,8 @@ class PlayerActivity : AppCompatActivity(), RemoteTarget {
     /** OSD title (the game) and feed line for the current index. */
     private fun osdLabels(): Pair<String, String> {
         val (game, provider) = titles.getOrElse(index) { "" }.split(" · ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        // Figma ice-tv/Player/osd: "Home · Sportsnet West", plus the position when there are several.
-        val feed = roles.getOrNull(index)?.let { "$it · $provider" } ?: provider
+        // Figma ice-tv/Player/osd: "HOME · Sportsnet West", plus the position when there are several.
+        val feed = roles.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { "$it · $provider" } ?: provider
         return game to feed
     }
 
@@ -432,8 +432,8 @@ class PlayerActivity : AppCompatActivity(), RemoteTarget {
                 putExtra("index", l.indexOfFirst { it.id == c.id })
                 putExtra("ids", l.map { it.id }.toTypedArray())
                 putExtra("urls", l.map { it.url }.toTypedArray())
-                putExtra("titles", l.map { "${it.game} · ${it.provider}" }.toTypedArray())
-                putExtra("roles", l.map { BroadcastPicker.roleLabel(it) }.toTypedArray())
+                putExtra("titles", l.map { "${it.game} · ${it.broadcaster}" }.toTypedArray())
+                putExtra("roles", l.map { BroadcastPicker.roleLabel(it) ?: "" }.toTypedArray())
             }
         }
 

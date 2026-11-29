@@ -154,7 +154,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         }
     }
 
-    private inner class Holder(val root: LinearLayout, val icon: FrameLayout, val game: TextView, val prov: TextView, val row: TimeRow) : RecyclerView.ViewHolder(root)
+    private inner class Holder(val root: LinearLayout, val icon: FrameLayout, val game: TextView, val prov: TextView, val tags: StreamTagsView, val row: TimeRow) : RecyclerView.ViewHolder(root)
 
     private inner class Adapter : RecyclerView.Adapter<Holder>() {
         override fun getItemCount() = rows.size
@@ -164,6 +164,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
             val icon = FrameLayout(ctx)
             val game = ctx.text("", Type.MATCHUP_S).oneLine()
             val prov = ctx.text("", Type.CAPTION, R.color.text_dim).oneLine()
+            val tags = StreamTagsView(ctx)
             val row = TimeRow(ctx, from)
             val label = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -171,7 +172,13 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
                 addView(icon, lp(ctx.px(72), ctx.px(72)).apply { marginEnd = ctx.px(24) })
                 addView(LinearLayout(ctx).apply {
                     orientation = VERTICAL
-                    addView(game, lp(MATCH)); addView(prov, lp(MATCH).apply { topMargin = ctx.px(6) })
+                    // Matchup with the stream tags at the top right, broadcaster under it.
+                    addView(LinearLayout(ctx).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(game, lp(0, WRAP).apply { weight = 1f })
+                        addView(tags, lp().apply { marginStart = ctx.px(12) })
+                    }, lp(MATCH))
+                    addView(prov, lp(MATCH).apply { topMargin = ctx.px(6) })
                 }, lp(0, WRAP).apply { weight = 1f })
             }
             val root = LinearLayout(ctx).apply {
@@ -180,16 +187,17 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
                 addView(label, lp(labelW, MATCH))
                 addView(row, lp(0, MATCH).apply { weight = 1f })
             }
-            return Holder(root, icon, game, prov, row)
+            return Holder(root, icon, game, prov, tags, row)
         }
 
         override fun onBindViewHolder(h: Holder, pos: Int) {
             val (c, progs) = rows[pos]
             val ctx = h.root.context
             h.game.text = c.game
-            h.prov.text = feedLabel(c)
+            h.prov.text = c.broadcaster
+            h.tags.bind(c)
             h.icon.removeAllViews()
-            h.icon.addView(ctx.avatar(c.provider, ctx.px(72)), FrameLayout.LayoutParams(MATCH, MATCH))
+            h.icon.addView(ctx.avatar(c.broadcaster, ctx.px(72)), FrameLayout.LayoutParams(MATCH, MATCH))
 
             h.row.from = from
             h.row.removeAllViews()
@@ -225,8 +233,8 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
     }
 }
 
-/** Channel label line: "Home · Sportsnet West". */
-private fun feedLabel(c: Channel) = "${BroadcastPicker.roleLabel(c)} · ${c.provider}"
+/** Detail line: "HOME FR · TVA Sports", or just the broadcaster when it has no tags. */
+private fun feedLabel(c: Channel) = BroadcastPicker.roleLabel(c)?.let { "$it · ${c.broadcaster}" } ?: c.broadcaster
 
 /** TV/Guide cell: Rest `surface`, Now `surface-hi` with an `accent-dim` edge, Focused `accent`. */
 private fun cellBg(ctx: Context) = StateListDrawable().apply {

@@ -31,6 +31,11 @@ class UpdaterTest {
         assertEquals(Step.WAIT, Updater.nextStep(hasFailure = true, installing = true, hasPending = true, canInstall = true))
     }
 
+    @Test fun aHeldInstallerPromptOpensOnReturn() {
+        // The prompt arrived while Watchy was in the background: open it as soon as we're back.
+        assertEquals(Step.SHOW_CONFIRM, Updater.nextStep(hasFailure = false, installing = true, hasPending = false, canInstall = true, hasConfirm = true))
+    }
+
     @Test fun aFailureWhileAwayIsShownOnReturn() {
         assertEquals(Step.SHOW_FAILURE, Updater.nextStep(hasFailure = true, installing = false, hasPending = false, canInstall = true))
         assertEquals(Step.CHECK, Updater.nextStep(hasFailure = false, installing = false, hasPending = false, canInstall = true))

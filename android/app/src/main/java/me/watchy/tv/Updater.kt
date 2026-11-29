@@ -58,9 +58,10 @@ object Updater {
     data class Release(val tag: String, val url: String)
 
     /** What [check] does when the home screen comes to the foreground. */
-    enum class Step { SHOW_FAILURE, WAIT, INSTALL_PENDING, ASK_PERMISSION_AGAIN, CHECK }
+    enum class Step { SHOW_CONFIRM, SHOW_FAILURE, WAIT, INSTALL_PENDING, ASK_PERMISSION_AGAIN, CHECK }
 
-    fun nextStep(hasFailure: Boolean, installing: Boolean, hasPending: Boolean, canInstall: Boolean): Step = when {
+    fun nextStep(hasFailure: Boolean, installing: Boolean, hasPending: Boolean, canInstall: Boolean, hasConfirm: Boolean = false): Step = when {
+        hasConfirm -> Step.SHOW_CONFIRM
         installing -> Step.WAIT
         hasFailure -> Step.SHOW_FAILURE
         hasPending && canInstall -> Step.INSTALL_PENDING
@@ -79,6 +80,32 @@ object Updater {
     private var failure: String? = null
     private var progress: Dialog? = null
     private var watchdog: Job? = null
+    /** Counts attempts, so a late watchdog or status from an older attempt is ignored. */
+    private var attempt = 0
+    /** The installer's confirm screen, held when it arrived while no screen of ours was up. */
+    private var confirm: Intent? = null
+
+    // The chosen update and "waiting on the permission" survive the process being killed
+    // while the user is in Settings (low-memory TVs do that).
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("watchy_update", Context.MODE_PRIVATE)
+
+    private fun remember(c: Context, r: Release?, waiting: Boolean) {
+        release = r; pending = waiting
+        prefs(c).edit().apply {
+            if (r == null || !waiting) clear()
+            else putString("tag", r.tag).putString("url", r.url).putBoolean("pending", true)
+        }.apply()
+    }
+
+    private fun restore(c: Context) {
+        if (release != null) return
+        val p = prefs(c)
+        val tag = p.getString("tag", null); val url = p.getString("url", null)
+        if (tag != null && url != null && p.getBoolean("pending", false)) {
+            if (newer(tag, BuildConfig.VERSION_NAME)) { release = Release(tag, url); pending = true }
+            else p.edit().clear().apply()
+        }
+    }
 
     fun newer(latest: String, current: String): Boolean {
         fun parts(v: String) = v.trimStart('v', 'V').split('.', '-').map { it.toIntOrNull() ?: 0 }
@@ -92,12 +119,20 @@ object Updater {
 
     fun check(activity: Activity) {
         host = WeakReference(activity)
+        restore(activity)
         val r = release
-        when (nextStep(failure != null, installing, pending && r != null, canInstall(activity))) {
+        when (nextStep(failure != null, installing, pending && r != null, canInstall(activity), confirm != null)) {
+            Step.SHOW_CONFIRM -> {
+                val c = confirm!!; confirm = null
+                if (runCatching { activity.startActivity(c) }.isSuccess) finishAttempt()
+                else fail("The TV's installer didn't open.")
+                return
+            }
             Step.WAIT -> return
             Step.SHOW_FAILURE -> { val f = failure!!; failure = null; showFailure(activity, f); return }
-            Step.INSTALL_PENDING -> { pending = false; install(activity, r!!); return }
-            Step.ASK_PERMISSION_AGAIN -> { askPermission(activity, again = true); return }
+            Step.INSTALL_PENDING -> { remember(activity, r, waiting = false); install(activity, r!!); return }
+            // Ask once more; "Open settings" waits again, anything else drops it, so no dialog loop.
+            Step.ASK_PERMISSION_AGAIN -> { remember(activity, r, waiting = false); askPermission(activity, again = true); return }
             Step.CHECK -> {}
         }
         val now = System.currentTimeMillis()
@@ -144,23 +179,27 @@ object Updater {
             else "To update itself, Watchy needs permission to install apps. Turn it on for Watchy on the next screen, then come back. The update starts by itself.",
             listOf(
                 DialogButton("Open settings", primary = true) {
-                    pending = true
+                    remember(a, release, waiting = true)
                     val open = runCatching {
                         a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}")))
                     }
                     if (open.isFailure) {
-                        pending = false
+                        remember(a, release, waiting = false)
                         showFailure(a, "This TV has no screen for that setting. Turn on \"Install unknown apps\" for Watchy in the TV's Settings, under Apps or Security.")
                     }
                 },
-                DialogButton("Cancel", primary = false) { pending = false; snooze() },
-            ), onCancel = { pending = false; snooze() })
+                DialogButton("Cancel", primary = false) { remember(a, release, waiting = false); snooze() },
+            ), onCancel = { remember(a, release, waiting = false); snooze() })
     }
 
     private fun install(a: Activity, r: Release) {
+        if (installing) return // a stale Update / Try again button
         release = r
         if (!canInstall(a)) { askPermission(a, again = false); return }
         installing = true
+        confirm = null
+        watchdog?.cancel(); watchdog = null
+        val id = ++attempt
         val dialog = showTvDialog(a, "Downloading update…", "Starting…", emptyList(), cancelable = false)
         progress = dialog
         val body = dialog.window?.decorView?.findViewWithTag<TextView>(DIALOG_BODY)
@@ -172,10 +211,10 @@ object Updater {
                 }
                 body?.text = "Opening the installer…"
                 withContext(Dispatchers.IO) { commit(app, file) }
-                // The installer answers through UpdateReceiver. If it never does, say so.
-                watchdog = scope.launch {
+                // The installer answers through UpdateReceiver (possibly already). If it never does, say so.
+                if (installing && attempt == id) watchdog = scope.launch {
                     delay(INSTALLER_TIMEOUT)
-                    if (installing) fail("The TV's installer didn't open.")
+                    if (installing && attempt == id && confirm == null) fail("The TV's installer didn't open.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -227,10 +266,14 @@ object Updater {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 if (confirm == null) { fail("The TV's installer didn't open."); return }
                 val h = startedHost()
-                val ok = runCatching {
-                    if (h != null) h.startActivity(confirm)
-                    else ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (h == null) {
+                    // Android 10+ silently blocks activity starts from the background, so hold the
+                    // prompt and open it when the user is back in Watchy (check()).
+                    this.confirm = confirm
+                    watchdog?.cancel(); watchdog = null
+                    return
                 }
+                val ok = runCatching { h.startActivity(confirm) }
                 if (ok.isFailure) { Log.w(TAG, "installer prompt", ok.exceptionOrNull()); fail("The TV's installer didn't open."); return }
                 // The prompt is up: from here the system owns it. A failure still reports back.
                 finishAttempt()

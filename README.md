@@ -31,7 +31,7 @@ shows a QR code to scan with your phone); ask the person who gave you Watchy for
 Releases: Actions tab, then **TV apps**, then Run workflow (`.github/workflows/tv.yml`). Android TV is sideload-only (not on Google Play). Setup and secrets: [docs/releasing.md](docs/releasing.md).
 Installed apps update themselves from this repo's latest release.
 
-`public/` is the shared team, provider and matchup art (also in watchy-web and watchy-app).
+`public/` is the shared team, provider and matchup art (also in watchy-web and watchy `core/assets/public`).
 Both apps package it at build time. `public/matchups-missing.json` lists the matchups without
 art; regenerate it in watchy-web (`npm run prebuild`) and copy it here. `tests/fixtures/`
 holds the sample playlist and guide used by the Android screenshot tests.

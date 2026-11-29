@@ -26,7 +26,7 @@ object Previews {
     }
 
     /** "Edmonton Oilers at Seattle Kraken · Climate Pledge Arena, Seattle · 7:00 PM" */
-    fun line1(p: Preview, time: (Long) -> String = ::fmtTime): String = "${p.matchup} · ${time(p.start)}"
+    fun line1(p: Preview, time: (Long) -> String = { fmtTime(it) }): String = "${p.matchup} · ${time(p.start)}"
 
     /** Team streaks and player notes as one paragraph, or null when there are neither. */
     fun body(p: Preview): String? =

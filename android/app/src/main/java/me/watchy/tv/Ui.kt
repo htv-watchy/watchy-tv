@@ -21,7 +21,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import coil.load
-import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -213,8 +212,9 @@ fun Context.appIcon() = ImageView(this).apply {
     scaleType = ImageView.ScaleType.FIT_CENTER
 }
 
-private val timeFmt get() = DateFormat.getTimeInstance(DateFormat.SHORT)
-fun fmtTime(ms: Long): String = timeFmt.format(Date(ms))
+/** Clock time in the account's time format (synced `time_format`: "7:05 PM" or "19:05"). */
+fun fmtTime(ms: Long, hour24: Boolean = Account.prefs.hour24): String =
+    SimpleDateFormat(if (hour24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(ms))
 
 /** The time for today; short weekday + time otherwise ("Sat 10:00 PM"). */
 fun fmtDayTime(ms: Long, now: Long = System.currentTimeMillis()): String {

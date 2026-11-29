@@ -1,6 +1,29 @@
-# watchy-tv
+# Watchy for TVs
 
-The Watchy TV apps. Part of [Watchy](https://github.com/htv-watchy/watchy).
+Watch live NHL games on Android TV, Google TV and Samsung smart TVs, with nothing but the remote.
+Pick a game, choose a broadcast, or browse what's on in a TV-style guide. Part of
+[Watchy](https://github.com/htv-watchy) · Docs: **[htv.zuxi.me](https://htv.zuxi.me)**
+
+<p align="center">
+  <img src="android/app/src/test/snapshots/images/me.watchy.tv_ScreensTest_guide.png" alt="Watchy on Android TV: the guide" width="640">
+</p>
+
+## Install
+
+The TV apps aren't in any app store: you install them once from a computer (sideloading), and
+after that they update themselves. Get the file from the
+**[latest release](https://github.com/htv-watchy/watchy-tv/releases/latest)**:
+
+| TV | File |
+|---|---|
+| Android TV, Google TV, Chromecast with Google TV, Nvidia Shield, Fire TV | `Watchy-<version>-androidtv.apk` |
+| Samsung smart TV (2016 or newer, Tizen) | `Watchy-<version>-samsung-tizen.wgt` |
+
+Step-by-step guides (adb, the Downloader app, Samsung developer mode) are on
+[TVs](https://htv.zuxi.me/downloads/tv/) in the docs. You sign in with a Watchy account (the TV
+shows a QR code to scan with your phone); ask the person who gave you Watchy for one.
+
+## How this repo is laid out
 
 - [android/](android/README.md): Android TV / Google TV (Kotlin, AppCompat Views built in code)
 - [tizen/](tizen/README.md): Samsung smart TVs (Tizen web app)

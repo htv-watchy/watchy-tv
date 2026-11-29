@@ -42,14 +42,14 @@ internal interface TokenVault {
     fun set(token: String?)
 }
 
-internal class TokenStore(private val prefs: SharedPreferences) : TokenVault {
+internal class TokenStore(private val prefs: SharedPreferences, private val prefKey: String = KEY) : TokenVault {
     private var cached: String? = null
     private var loaded = false
 
     override fun get(): String? {
         if (!loaded) {
             loaded = true
-            cached = prefs.getString(KEY, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+            cached = prefs.getString(prefKey, null)?.let { runCatching { decrypt(it) }.getOrNull() }
         }
         return cached
     }
@@ -58,7 +58,7 @@ internal class TokenStore(private val prefs: SharedPreferences) : TokenVault {
         cached = token
         loaded = true
         val enc = token?.let { runCatching { encrypt(it) }.getOrNull() }
-        prefs.edit().apply { if (enc != null) putString(KEY, enc) else remove(KEY) }.apply()
+        prefs.edit().apply { if (enc != null) putString(prefKey, enc) else remove(prefKey) }.apply()
     }
 
     private fun key(): SecretKey {
@@ -95,6 +95,7 @@ internal class TokenStore(private val prefs: SharedPreferences) : TokenVault {
 
     companion object {
         const val KEY = "token_enc"
+        const val REMOTE_KEY = "remote_key_enc"
         private const val STORE = "AndroidKeyStore"
         private const val ALIAS = "watchy.token"
         private const val CIPHER = "AES/GCM/NoPadding"
@@ -105,13 +106,15 @@ internal class TokenStore(private val prefs: SharedPreferences) : TokenVault {
  * Sign-in v2 against key.zuxi.me (`AUTH_ORIGIN`): TV device flow, password with a device,
  * token refresh and sign out, plus the v1 `/auth/key` fallback for backends without v2.
  * Session prefs (`watchy`): token_enc, base, secret, username, feed_playlist, feed_guide;
- * `password` only for a v1 session that hasn't been upgraded yet.
+ * `password` only for a v1 session that hasn't been upgraded yet; remote_key_enc (the remote
+ * control key, encrypted like the token).
  */
 class Auth internal constructor(
     private val http: OkHttpClient,
     private val prefs: SharedPreferences,
     private val deviceName: () -> String,
     private val tokens: TokenVault = TokenStore(prefs),
+    private val remoteKeys: TokenVault = TokenStore(prefs, TokenStore.REMOTE_KEY),
 ) {
     private val origin get() = BuildConfig.AUTH_ORIGIN.trimEnd('/')
     private val jsonType = "application/json".toMediaType()
@@ -120,6 +123,9 @@ class Auth internal constructor(
         val ok = prefs.getString("secret", null).orEmpty().isNotEmpty() && prefs.getString("base", null).orEmpty().isNotEmpty()
         return ok && (tokens.get() != null || prefs.contains("password"))
     }
+
+    /** The saved device token, null for v1 sessions. Never logged. */
+    val token: String? get() = tokens.get()
 
     fun device(): JSONObject = JSONObject()
         .put("kind", "tv").put("name", deviceName()).put("platform", "androidtv").put("version", BuildConfig.VERSION_NAME)
@@ -245,6 +251,44 @@ class Auth internal constructor(
         }.apply()
     }
 
+    /**
+     * The account's remote-control key (`GET /api/remote/key`). 200: saved (encrypted) and
+     * returned. 401: signed out (session cleared), AuthException. No token, network error,
+     * other status or bad body: ApiException. Never logs the key.
+     */
+    suspend fun remoteKey(): RemoteCreds = withContext(Dispatchers.IO) {
+        val token = tokens.get() ?: throw ApiException("Not signed in")
+        val req = try {
+            Request.Builder().url("$origin/api/remote/key").header("Authorization", "Bearer $token").get().build()
+        } catch (e: IllegalArgumentException) { throw ApiException("Bad auth URL") }
+        val (code, body) = try {
+            http.newCall(req).execute().use { r -> r.code to r.body?.string().orEmpty() }
+        } catch (e: IOException) { throw ApiException("Can't reach Watchy") }
+        when (code) {
+            200 -> {}
+            401 -> { clear(); throw AuthException("Signed out") }
+            else -> throw ApiException("Watchy server error $code")
+        }
+        val json = runCatching { JSONObject(body) }.getOrNull()
+        val creds = json?.let { parseRemoteKey(it) } ?: throw ApiException("Server did not return a remote key")
+        remoteKeys.set(JSONObject().put("key", RemoteCrypto.b64url(creds.key))
+            .put("key_id", creds.keyId).put("device_id", creds.deviceId).toString())
+        creds
+    }
+
+    /** The last saved remote key, or null. */
+    fun savedRemoteKey(): RemoteCreds? =
+        remoteKeys.get()?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { parseRemoteKey(it) }
+
+    /** {"key": b64url of 32 bytes, "key_id", "device_id"}; null when anything is missing or wrong. */
+    private fun parseRemoteKey(j: JSONObject): RemoteCreds? {
+        val key = runCatching { RemoteCrypto.unb64url(j.optString("key")) }.getOrNull() ?: return null
+        val keyId = j.optString("key_id")
+        val deviceId = j.optString("device_id")
+        if (key.size != 32 || keyId.isEmpty() || deviceId.isEmpty()) return null
+        return RemoteCreds(key, keyId, deviceId)
+    }
+
     /** Sign out from the rail: tell the server (best effort), then forget the session. */
     fun signOut() {
         val token = tokens.get()
@@ -261,10 +305,11 @@ class Auth internal constructor(
         clear()
     }
 
-    /** Forgets token, base, secret, feeds and any v1 password. Keeps the username and settings. */
+    /** Forgets token, remote key, base, secret, feeds and any v1 password. Keeps the username and settings. */
     fun clear() {
         tokens.set(null)
-        prefs.edit().remove(TokenStore.KEY).remove("base").remove("secret")
+        remoteKeys.set(null)
+        prefs.edit().remove(TokenStore.KEY).remove(TokenStore.REMOTE_KEY).remove("base").remove("secret")
             .remove("feed_playlist").remove("feed_guide").remove("password").apply()
     }
 

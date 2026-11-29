@@ -1,5 +1,6 @@
 package me.watchy.tv
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -40,8 +41,9 @@ internal fun isCredentialError(code: Int?): Boolean = code == 401 || code == 403
 
 /** Full-screen live player. Up/Down (or CH+/CH−) flips between streams. */
 @OptIn(UnstableApi::class)
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : AppCompatActivity(), RemoteTarget {
     private lateinit var ids: Array<String>
+    private var channelIds: Array<String> = emptyArray() // channel ids, parallel to ids (urls)
     private lateinit var titles: Array<String>
     private var roles: Array<String> = emptyArray()
     private var index = 0
@@ -75,6 +77,7 @@ class PlayerActivity : AppCompatActivity() {
         ids = intent.getStringArrayExtra("urls") ?: emptyArray()
         titles = intent.getStringArrayExtra("titles") ?: emptyArray()
         roles = intent.getStringArrayExtra("roles") ?: emptyArray()
+        channelIds = intent.getStringArrayExtra("ids") ?: emptyArray()
         index = intent.getIntExtra("index", 0).coerceIn(0, (ids.size - 1).coerceAtLeast(0))
         if (ids.isEmpty()) { finish(); return }
 
@@ -115,7 +118,9 @@ class PlayerActivity : AppCompatActivity() {
             .build()
         p.playWhenReady = true
         p.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = remote.stateChanged()
             override fun onPlaybackStateChanged(state: Int) {
+                remote.stateChanged()
                 // Keep the spinner up while an auto-retry is pending.
                 spinner.visibility = if (state == Player.STATE_BUFFERING || retryJob?.isActive == true) View.VISIBLE else View.GONE
                 if (state == Player.STATE_READY) { onStarted(); armStableReset() } else stableJob?.cancel()
@@ -127,6 +132,60 @@ class PlayerActivity : AppCompatActivity() {
         view.player = p
         player = p
         tune()
+    }
+
+    /** singleTop: a remote `open` for a channel outside this list replaces the lists and tunes. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val urls = intent.getStringArrayExtra("urls")
+        if (urls.isNullOrEmpty()) return
+        setIntent(intent)
+        ids = urls
+        titles = intent.getStringArrayExtra("titles") ?: emptyArray()
+        roles = intent.getStringArrayExtra("roles") ?: emptyArray()
+        channelIds = intent.getStringArrayExtra("ids") ?: emptyArray()
+        index = intent.getIntExtra("index", 0).coerceIn(0, ids.size - 1)
+        if (player != null) tune()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        remote.attach(this)
+    }
+
+    override fun onPause() {
+        remote.detach(this)
+        super.onPause()
+    }
+
+    // ---- RemoteTarget
+
+    override val remoteScreen: String get() = "player"
+
+    override val nowPlaying: NowPlaying? get() {
+        if (!this::ids.isInitialized || ids.isEmpty()) return null
+        val (game, feed) = osdLabels()
+        val p = player
+        return NowPlaying(channelIds.getOrElse(index) { "" }, game, feed,
+            p?.playWhenReady ?: false, p?.playbackState == Player.STATE_BUFFERING)
+    }
+
+    override fun onRemote(cmd: RemoteCommand): String? = when (cmd) {
+        is RemoteCommand.Open -> {
+            val i = channelIds.indexOf(cmd.channel)
+            if (i >= 0) {
+                if (i != index) { index = i; tune() }
+                player?.play()
+                null
+            } else {
+                val c = remote.channels.firstOrNull { it.id == cmd.channel }
+                if (c == null) RemoteErr.UNKNOWN_CHANNEL else { startActivity(PlayerActivity.intent(this, remote.channels, c)); null }
+            }
+        }
+        is RemoteCommand.Play -> player.let { if (it == null) RemoteErr.NOT_PLAYING else { it.play(); null } }
+        is RemoteCommand.Pause -> player.let { if (it == null) RemoteErr.NOT_PLAYING else { it.pause(); null } }
+        is RemoteCommand.Stop -> { finish(); null }
+        else -> RemoteErr.UNSUPPORTED
     }
 
     private fun handleError(p: ExoPlayer, error: PlaybackException) {
@@ -269,9 +328,7 @@ class PlayerActivity : AppCompatActivity() {
         } else retryJob?.cancel()
         started = false
         val url = Streams.urlFor(ids[index], format, api.secret)
-        val (game, provider) = titles.getOrElse(index) { "" }.split(" · ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        // Figma ice-tv/Player/osd: "Home · Sportsnet West", plus the position when there are several.
-        val feed = roles.getOrNull(index)?.let { "$it · $provider" } ?: provider
+        val (game, feed) = osdLabels()
         showOsd(game, if (ids.size > 1) "$feed  ·  ${index + 1}/${ids.size}" else feed)
         spinner.visibility = View.VISIBLE
         player?.run {
@@ -279,6 +336,15 @@ class PlayerActivity : AppCompatActivity() {
                 .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(12_000).build()).build())
             prepare()
         }
+        remote.stateChanged()
+    }
+
+    /** OSD title (the game) and feed line for the current index. */
+    private fun osdLabels(): Pair<String, String> {
+        val (game, provider) = titles.getOrElse(index) { "" }.split(" · ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        // Figma ice-tv/Player/osd: "Home · Sportsnet West", plus the position when there are several.
+        val feed = roles.getOrNull(index)?.let { "$it · $provider" } ?: provider
+        return game to feed
     }
 
     private fun showOsd(title: String, sub: String, sticky: Boolean = false) {
@@ -358,6 +424,18 @@ class PlayerActivity : AppCompatActivity() {
         private const val RETRY_WINDOW_MS = 60_000L
         private const val STABLE_MS = 10_000L
         private const val START_WINDOW_MS = 10_000L
+
+        /** Builds the player intent (extras ids, urls, titles, roles, index). Used by MainActivity and the hub. */
+        fun intent(ctx: Context, list: List<Channel>, c: Channel): Intent {
+            val l = if (list.any { it.id == c.id }) list else listOf(c)
+            return Intent(ctx, PlayerActivity::class.java).apply {
+                putExtra("index", l.indexOfFirst { it.id == c.id })
+                putExtra("ids", l.map { it.id }.toTypedArray())
+                putExtra("urls", l.map { it.url }.toTypedArray())
+                putExtra("titles", l.map { "${it.game} · ${it.provider}" }.toTypedArray())
+                putExtra("roles", l.map { BroadcastPicker.roleLabel(it) }.toTypedArray())
+            }
+        }
 
         fun httpCode(e: PlaybackException): Int? =
             generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode

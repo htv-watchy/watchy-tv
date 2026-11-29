@@ -24,6 +24,9 @@ fun overlayDialog(ctx: Context, content: View, params: FrameLayout.LayoutParams,
     return d
 }
 
+/** Tag of a [showTvDialog] body text, so a progress dialog can update it. */
+const val DIALOG_BODY = "tv-dialog-body"
+
 class DialogButton(val label: String, val primary: Boolean, val icon: Int? = null, val action: (() -> Unit)? = null)
 
 /**
@@ -39,7 +42,7 @@ fun showTvDialog(
         background = rounded(ctx.color(R.color.surface), ctx.pxf(40))
         setPadding(ctx.px(56), ctx.px(56), ctx.px(56), ctx.px(56))
         addView(ctx.text(title, Type.TITLE2).multiline(2))
-        if (!body.isNullOrEmpty()) addView(ctx.text(body, Type.BODY, R.color.text_dim).multiline(4), lp(MATCH).apply { topMargin = ctx.px(16) })
+        if (!body.isNullOrEmpty()) addView(ctx.text(body, Type.BODY, R.color.text_dim).multiline(4).apply { tag = DIALOG_BODY }, lp(MATCH).apply { topMargin = ctx.px(16) })
     }
     val dialog = overlayDialog(ctx, box, flp(ctx.px(800), WRAP, Gravity.CENTER), cancelable)
     var first: View? = null

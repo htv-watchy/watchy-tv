@@ -426,11 +426,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         else -> "Starting soon"
     }
 
-    private fun heroTitle(g: Game): String {
-        val a = Assets.teamName(g.away)
-        val h = Assets.teamName(g.home)
-        return if (a != null && h != null) "$a at $h" else g.title
-    }
+    private fun heroTitle(g: Game) = BroadcastPicker.matchup(g)
 
     private fun metaLine(g: Game): String {
         val n = g.feeds.size

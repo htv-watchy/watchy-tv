@@ -57,12 +57,9 @@ object BroadcastPicker {
         return dialog
     }
 
-    /** "Flames at Oilers" when both teams are known, else the game title. */
-    fun matchup(g: Game): String {
-        val a = Assets.teamName(g.away)
-        val h = Assets.teamName(g.home)
-        return if (a != null && h != null) "$a at $h" else g.title
-    }
+    /** Shared naming rule for Home (hero, cards, picker): "CGY @ EDM" when both teams are known, else the game title. */
+    fun matchup(g: Game): String =
+        if (Assets.teamName(g.away) != null && Assets.teamName(g.home) != null) "${g.away} @ ${g.home}" else g.title
 
     /** "Home" / "Away" / "Other" from the feed's role (no language in the playlist). */
     fun roleLabel(c: Channel) = when (Games.feedRole(c)) {

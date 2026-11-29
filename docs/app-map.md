@@ -74,18 +74,18 @@ v2 (both TVs): origin `AUTH_ORIGIN` (default `https://watchy.zuxi.me`). Device `
 - v1 kept for upgrades: a saved v1 password is swapped once for a token via `/api/password`; if the v2 routes are unreachable or 404, the old `POST {AUTH_URL}` (default `https://watchy.zuxi.me/auth/key`) call is used as before.
 
 ## Parity twins (shared logic; see parity-checker)
-| Logic | Android | Tizen | watchy-web | watchy-app |
+| Logic | Android | Tizen | watchy-web | watchy core (Flutter) |
 | --- | --- | --- | --- | --- |
-| M3U parse | `Api.parseM3U` | `parseM3U` | `src/lib/m3u.ts` | `mac/lib/api.dart` parseM3U |
+| M3U parse | `Api.parseM3U` | `parseM3U` | `src/lib/m3u.ts` | `watchy core/lib/api.dart` parseM3U |
 | XMLTV parse | `Api.parseXmltv`, `parseTime` | `parseXmltv`, `parseTime` | `src/lib/xmltv.ts` | `api.dart` parseXmltv, parseXmltvTime |
-| Games / feed order | `Games.build`, `feedRole` | `buildGames`, `role` | `src/lib/games.ts` | `mac/lib/models.dart` |
-| Matchup art | `Assets.matchup` | `matchupImg` | `src/lib/matchup.ts` | `mac/lib/assets.dart` |
+| Games / feed order | `Games.build`, `feedRole` | `buildGames`, `role` | `src/lib/games.ts` | `watchy core/lib/models.dart` |
+| Matchup art | `Assets.matchup` | `matchupImg` | `src/lib/matchup.ts` | `watchy core/lib/assets.dart` |
 | Provider logos | `Assets.RULES` | `RULES` | `src/lib/providers.ts` | `assets.dart` providerLogo |
-| Stream tags (HOME/AWAY/language) | `StreamTags` | `streamTags`, `feedOf`, `LANGS` | `src/lib/streamTags.ts` | `mac/lib/stream_tags.dart` |
-| Stream formats | `Streams.kt` | `preferredFormat`/`chooseFormat`/`streamUrl` | — (native vs hls.js) | `mac/lib/streams.dart` |
+| Stream tags (HOME/AWAY/language) | `StreamTags` | `streamTags`, `feedOf`, `LANGS` | `src/lib/streamTags.ts` | `watchy core/lib/stream_tags.dart` |
+| Stream formats | `Streams.kt` | `preferredFormat`/`chooseFormat`/`streamUrl` | — (native vs hls.js) | `watchy core/lib/streams.dart` |
 | Account profile + prefs | `Account.kt` | account block, `syncMe` | `src/lib/profile.ts`, `src/lib/prefs.ts` | — |
 Rules: tvg-name splits on " · " into game and provider (default "Main feed"); teams from `^(\S+)\s+@\s+(\S+)$`; skip entries without url or tvg-id. XMLTV time "YYYYMMDDhhmm[ss] ±hhmm"; "(starting soon)" suffix sets `soon` and is stripped. Matchup `AWAY_vs_HOME` only when both teams are in the 32 and differ. Feed order home, away, other (`\bhome\b` or the home code in the provider). TS `{base}/{secret}/ch_xxx/index.m3u8`, fMP4 `{base}/{secret}/fmp4/ch_xxx/index.m3u8`; Auto falls back once per tune and remembers per slug for the session. Stream tags: the feed is htv's bracketed suffix on the broadcaster (none = home); `^home`/`^away` give HOME/AWAY, a language word gives its ISO 639-1 code (English none); tags show as "HOME FR", the suffix is dropped from the shown name. Provider logos: the 17-rule table in the same order, plus `main feed` → watchy.svg.
-Sibling checkouts live at `../watchy-web` and `../watchy-app` (`~/Developer/htv-org/`).
+Sibling checkouts live at `../watchy-web` and `../watchy` (Flutter twins in `core/lib/`, moved from watchy-app on Nov 29) (`~/Developer/htv-org/`).
 
 Account rules: display name else username; letter = first grapheme upper-cased, tone `h = h*31 + code` (uint32) `% 6` over #0B6BC4 #7A3FC2 #B3261E #0A7A5A #A34A00 #3D5A80; icons from the 16-name list only; image only for `/api/me/avatar?v=<16 hex>`. Prefs defaults autoplay true, start_muted false, auto_switch true, preferred_feed any, time_format 12h, start_view home, favourite_teams [] (≤ 12, upper-cased). TV applies favourite_teams (Home order and team rows), time_format, preferred_feed (Watch/cards), start_view guide; autoplay, start_muted and auto_switch have no TV match yet.
 

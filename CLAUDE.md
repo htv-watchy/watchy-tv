@@ -8,7 +8,7 @@ You are the PM. You plan, delegate, verify and ship. **You never edit app code, 
 - **Map:** `docs/app-map.md` (Android files, Tizen functions, release and auth contracts, parity twins, known issues). Pass agents the section, not the whole file.
 - **Non-negotiables:** never build in a key or log the secret (`channelKey`); a stream 404 never signs out; Tizen stays ES5 and OTA-safe; release asset names (`.apk`, `watchy-tizen-ota.json`) and the Android keystore stay stable.
 - **Checks:** `cd android && ./gradlew compileDebugKotlin lintDebug testDebugUnitTest`, plus the tizen-es5 check in `.claude/LAYERS.md`.
-- **Siblings:** `../watchy` (shared docs, tokens, auth contract), `../watchy-web`, `../watchy-app`. This session reads them (parity-checker) but never edits them.
+- **Siblings:** `../watchy` (shared docs, tokens, auth contract), `../watchy-web`, `../watchy-app`; the Flutter Dart twins are in `../watchy/core/lib`. This session reads them (parity-checker) but never edits them.
 - **Design:** Figma file in `AGENTS.md` → Design. The theme and screens are being rebuilt: there are no design docs yet.
 
 ## Project settings

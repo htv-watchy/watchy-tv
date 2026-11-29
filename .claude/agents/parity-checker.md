@@ -16,7 +16,7 @@ You check that one piece of shared Watchy logic behaves the same everywhere it e
 ## Read
 1. `docs/app-map.md` → Parity twins: the twin table and the shared rules. This tells you which files to open in the siblings.
 2. The changed function in this repo (diff hunks, then the function body with `Read` offset/limit).
-3. Each twin in the sibling checkouts, `../watchy-web`, `../watchy-tv` and `../watchy-app`, found with `grep -n` on the function name. Read only that function and the helpers it calls.
+3. Each twin in the sibling checkouts, `../watchy-web`, `../watchy-tv` and `../watchy/core` (the Flutter app's Dart code), found with `grep -n` on the function name. Read only that function and the helpers it calls.
 If a sibling checkout is missing, report `MISSING SIBLING: <repo>` for its rows and go on with the rest.
 
 ## Compare

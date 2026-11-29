@@ -15,8 +15,8 @@ function grab(name) {
   }
 }
 var names = ["pad", "fmtTime", "parseIso", "pvStr", "parsePreviews", "matchPreview", "previewLine1", "previewBody"];
-var P = new Function("trim", "SEP", names.map(grab).join("\n") + "; return { parsePreviews: parsePreviews, matchPreview: matchPreview, previewLine1: previewLine1, previewBody: previewBody };")(
-  function (s) { return String(s).replace(/^\s+|\s+$/g, ""); }, " · ");
+var P = new Function("trim", "SEP", "me", names.map(grab).join("\n") + "; return { parsePreviews: parsePreviews, matchPreview: matchPreview, previewLine1: previewLine1, previewBody: previewBody };")(
+  function (s) { return String(s).replace(/^\s+|\s+$/g, ""); }, " · ", { prefs: { time_format: "12h" } });
 
 var BODY = { previews: [
   { game_id: 1, away: "EDM", home: "SEA", start: "2026-11-29T03:00:00.000Z", matchup: "Edmonton Oilers at Seattle Kraken · Climate Pledge Arena, Seattle",

@@ -55,6 +55,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
     private var state = State.LOADING
     private var games: List<Game>? = null
     private var featured: Game? = null
+    private var boundHour24: Boolean? = null
     private var shown: Game? = null
     private var compact = false
     private val rows = mutableListOf<Row>()
@@ -129,7 +130,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         addView(page, LayoutParams(MATCH, MATCH))
         addView(message, LayoutParams(MATCH, MATCH))
 
-        watch.setOnClickListener { featured?.let { g -> host.play(g.feeds.first()) } }
+        watch.setOnClickListener { featured?.let { g -> host.play(Account.pickFeed(g)) } }
         broadcasts.setOnClickListener { featured?.let { g -> BroadcastPicker.show(context, g, host::play) } }
         watch.setOnFocusChangeListener { _, f -> if (f) onHeroFocus() }
         broadcasts.setOnFocusChangeListener { _, f -> if (f) onHeroFocus() }
@@ -161,7 +162,9 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
             list.isEmpty() -> if (error != null) State.OFFLINE else State.EMPTY
             else -> State.GAMES
         }
-        if (next == state && list == games) return // unchanged: keep focus and scroll
+        val hour24 = Account.prefs.hour24
+        if (next == state && list == games && hour24 == boundHour24) return // unchanged: keep focus and scroll
+        boundHour24 = hour24
         val hadFocus = hasFocus()
         val focused = findFocus()
         val focusedRow = rows.firstOrNull { focused != null && focused in it.cards }
@@ -254,10 +257,11 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
         rows.clear()
         rowsBox.removeAllViews()
         val sections = mutableListOf("Live now" to list.filter { it.live }, "Up next" to list.filter { !it.live })
-        // One row per team with 2+ games, ordered by the team's first game, at most 6.
+        // One row per team with 2+ games, favourite teams first, then by the team's first game, at most 6.
         val byTeam = LinkedHashMap<String, MutableList<Game>>()
         for (g in list) for (t in listOfNotNull(g.away, g.home).distinct()) if (Assets.isTeam(t)) byTeam.getOrPut(t) { mutableListOf() }.add(g)
-        byTeam.filterValues { it.size >= 2 }.entries.take(6).forEach { (t, gs) -> sections += (Assets.teamName(t) ?: t) to gs }
+        val fav = Account.prefs.favouriteTeams
+        byTeam.filterValues { it.size >= 2 }.entries.sortedBy { if (it.key in fav) 0 else 1 }.take(6).forEach { (t, gs) -> sections += (Assets.teamName(t) ?: t) to gs }
         for ((name, items) in sections) {
             if (items.isEmpty()) continue
             addRow(name, items)
@@ -336,7 +340,7 @@ class HomeView(ctx: Context, private val host: Host) : FrameLayout(ctx) {
             foreground = ctx.focusRing(16)
             contentDescription = "${g.title}, ${if (g.live) "live" else "soon"}${g.start?.let { ", " + fmtDayTime(it) } ?: ""}"
             addView(inner, LayoutParams(MATCH, MATCH))
-            setOnClickListener { host.play(g.feeds.first()) }
+            setOnClickListener { host.play(Account.pickFeed(g)) }
         }
         card.tileFocus { f -> if (f) onCardFocus(r, g) }
         card.setOnKeyListener { v, code, e ->

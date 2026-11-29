@@ -61,6 +61,7 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
     private val labelW = ctx.px(560)
     private val rowH = ctx.px(128)
     private var from = 0L
+    private var boundHour24: Boolean? = null
     private var rows: List<Pair<Channel, List<Programme>>> = emptyList()
 
     private val dTitle = ctx.text("", Type.TITLE2).oneLine()
@@ -104,7 +105,9 @@ class GuideView(ctx: Context, private val onPlay: (Channel) -> Unit) : LinearLay
         val newRows = Games.build(channels.orEmpty(), guide).flatMap { g -> g.feeds.map { c ->
             c to byCh[c.id].orEmpty().filter { it.e > newFrom && it.s < newFrom + SPAN }.sortedBy { it.s }.let(::dedupe)
         } }
-        if (channels != null && newFrom == from && newRows == rows && header.childCount > 0) { list.invalidate(); return }
+        val hour24 = Account.prefs.hour24
+        if (channels != null && newFrom == from && newRows == rows && header.childCount > 0 && hour24 == boundHour24) { list.invalidate(); return }
+        boundHour24 = hour24
         from = newFrom
         header.from = from
         header.removeAllViews()

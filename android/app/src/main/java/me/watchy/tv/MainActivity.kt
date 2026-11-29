@@ -19,6 +19,9 @@ import kotlinx.coroutines.launch
  * The signed-in shell: nav rail (Home, Guide, Settings, Sign out) over a content frame that
  * starts at x=96. Pages are views swapped in the frame. Reload 120 s, clock 1 s.
  * The session was checked by the splash (LaunchActivity) before we got here.
+ * The synced account ([Account]) is re-read on every start (launch, sign-in, back from the
+ * player or another app); its cached copy paints first. Synced prefs used here: start_view
+ * (Guide, on a fresh launch), favourite_teams (Home order), time_format (clock and times).
  */
 class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget {
     private lateinit var content: FrameLayout
@@ -50,7 +53,22 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
             addView(clock, flp(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = px(56); rightMargin = px(96) })
             addView(rail, flp(MATCH, MATCH))
         })
-        show(Page.HOME)
+        bindAccount()
+        show(if (savedInstanceState == null && Account.prefs.startView == "guide") Page.GUIDE else Page.HOME)
+    }
+
+    private fun bindAccount() {
+        rail.bindAccount(api.username, Account.profile, api.auth.token)
+        settings.bindAccount()
+    }
+
+    /** Re-reads the synced profile and prefs; a 401 signs out, anything else keeps the cache. */
+    private suspend fun syncAccount() {
+        val changed = try { api.syncAccount() } catch (e: AuthException) { toSignIn(); return }
+        if (!changed) return
+        bindAccount()
+        clock.text = fmtTime(System.currentTimeMillis())
+        render()
     }
 
     private fun show(p: Page) {
@@ -76,7 +94,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
 
     private fun render() {
         when (page) {
-            Page.HOME -> home.bind(if (loaded) Games.build(channels, guide, previews) else null)
+            Page.HOME -> home.bind(if (loaded) Account.favouriteFirst(Games.build(channels, guide, previews), { listOf(it.away, it.home) }) else null)
             Page.GUIDE -> guideView.bind(if (loaded) channels else null, guide)
             Page.SETTINGS -> {}
         }
@@ -85,6 +103,7 @@ class MainActivity : AppCompatActivity(), Rail.Host, HomeView.Host, RemoteTarget
     override fun onStart() {
         super.onStart()
         Updater.check(this)
+        lifecycleScope.launch { syncAccount() }
         refresh = lifecycleScope.launch {
             var n = 0
             while (isActive) {

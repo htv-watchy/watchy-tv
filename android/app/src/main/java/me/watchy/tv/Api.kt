@@ -27,6 +27,8 @@ class Api(ctx: Context) {
         .build()
     val auth = Auth(http, prefs, { Auth.deviceName(ctx.applicationContext) })
 
+    init { Account.load(prefs) }
+
     val base: String get() = (prefs.getString("base", null) ?: "").trimEnd('/')
     val secret: String get() = prefs.getString("secret", "") ?: ""
     val username: String get() = prefs.getString("username", "") ?: ""
@@ -91,6 +93,14 @@ class Api(ctx: Context) {
             else -> emptyList()
         }
     }
+
+    /**
+     * Synced profile and prefs ([Account]). True when they changed. 401: signed out (session
+     * cleared), AuthException. Offline or any other failure keeps the cached answer.
+     */
+    suspend fun syncAccount(): Boolean = try {
+        Account.sync(http, BuildConfig.AUTH_ORIGIN, auth.token, prefs)
+    } catch (e: AuthException) { auth.clear(); throw e }
 
     companion object {
         private const val SEP = " · "

@@ -7,18 +7,20 @@ import android.widget.LinearLayout
 
 /**
  * Settings page inside MainActivity (so the rail is shared), Figma ice-tv/Settings/option-focused:
- * "Playback" overline, "Stream format" (Auto / fMP4 / MPEG-TS pills, saved on this device),
+ * the read-only synced Account section ([AccountSection]), then the "Playback" overline, "Stream format" (Auto / fMP4 / MPEG-TS pills, saved on this device),
  * its hint and a device line. Content from x=152.
  */
 @SuppressLint("ViewConstructor")
 class SettingsView(ctx: Context) : LinearLayout(ctx) {
     private val hint = ctx.text("", Type.BODY, R.color.text_dim).multiline(3)
     private val options: List<SettingsOption> = StreamFormat.entries.map { SettingsOption(ctx, it.label) }
+    private val account = AccountSection(ctx)
 
     init {
         orientation = VERTICAL
-        setPadding(ctx.px(56), ctx.px(180), ctx.px(96), ctx.px(56))
-        addView(ctx.text("Playback", Type.OVERLINE, R.color.text_faint))
+        setPadding(ctx.px(56), ctx.px(140), ctx.px(96), ctx.px(56))
+        addView(account)
+        addView(ctx.text("Playback", Type.OVERLINE, R.color.text_faint), lp().apply { topMargin = ctx.px(48) })
         addView(ctx.text("Stream format", Type.TITLE3), lp().apply { topMargin = ctx.px(24) })
         val row = LinearLayout(ctx).apply { orientation = HORIZONTAL }
         options.forEachIndexed { i, o ->
@@ -31,6 +33,13 @@ class SettingsView(ctx: Context) : LinearLayout(ctx) {
         addView(ctx.text("${Auth.deviceName(ctx)}  ·  Android ${Build.VERSION.RELEASE}  ·  Watchy ${BuildConfig.VERSION_NAME}", Type.BODY_S, R.color.text_faint),
             lp().apply { topMargin = ctx.px(16) })
         select(Streams.setting(ctx))
+        bindAccount()
+    }
+
+    /** Shows the cached (or just synced) profile and prefs. */
+    fun bindAccount() {
+        val api = context.api
+        account.bind(api.username, Account.profile, Account.prefs, api.auth.token)
     }
 
     private fun select(f: StreamFormat) {

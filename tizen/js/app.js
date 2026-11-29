@@ -863,17 +863,47 @@
 
   // ---------- broadcast picker ----------
   var pkScroll = 0;
-  function feedInfo(c) {
-    var name = trim(c.provider), lang = "", m = name.match(/\s*\(([^)]+)\)\s*$/), r = role(c);
-    if (m) {   // "(french)" becomes the language; "(home feed)" is already in the role
-      if (!/feed/i.test(m[1])) lang = m[1].charAt(0).toUpperCase() + m[1].slice(1);
-      name = trim(name.slice(0, m.index));
-    }
-    var rl = r === 0 ? "Home" : r === 1 ? "Away" : "Other";
-    return { name: name || c.provider, role: rl, lang: lang, sub: rl + (lang ? SEP + lang : "") };
+  // Stream tags: HOME or AWAY, plus a two-letter language code when the stream isn't in English
+  // ("HOME", "AWAY", "FR", "HOME FR"). Twin of StreamTags.kt, watchy-web src/lib/streamTags.ts and
+  // watchy-app mac/lib/stream_tags.dart: keep the rules in step. htv adds the feed in brackets when it
+  // isn't the home feed ("ESPN+ (away feed)", "TVA Sports (french)"); national feeds get no HOME/AWAY.
+  var LANGS = {
+    "french": "FR", "francais": "FR", "fran\u00e7ais": "FR", "spanish": "ES", "espa\u00f1ol": "ES", "espanol": "ES",
+    "german": "DE", "deutsch": "DE", "italian": "IT", "portuguese": "PT", "czech": "CS", "slovak": "SK", "polish": "PL",
+    "russian": "RU", "ukrainian": "UK", "swedish": "SV", "finnish": "FI", "norwegian": "NO", "danish": "DA", "dutch": "NL",
+    "hungarian": "HU", "latvian": "LV", "lithuanian": "LT", "estonian": "ET", "slovenian": "SL", "croatian": "HR",
+    "serbian": "SR", "romanian": "RO", "bulgarian": "BG", "greek": "EL", "turkish": "TR", "hebrew": "HE", "arabic": "AR",
+    "chinese": "ZH", "japanese": "JA", "korean": "KO", "belarusian": "BE", "kazakh": "KK"
+  };
+  var FEED_SUFFIX = /\s*\(([^()]*)\)\s*$/;
+  // The feed htv put in brackets, lowercased ("away feed", "french"); "home" when a broadcaster has none.
+  function feedOf(c) {
+    var k = c.name.indexOf(SEP), part = k !== -1 ? c.name.slice(k + SEP.length) : (c.provider !== "Main feed" ? c.provider : "");
+    if (!part) return "";
+    var m = part.match(FEED_SUFFIX);
+    return m ? trim(m[1]).toLowerCase() : "home";
   }
-  // "Home · Sportsnet West", "Away · ESPN+ · French": guide channels and the player OSD.
-  function feedLine(c) { var f = feedInfo(c); return f.role + SEP + f.name + (f.lang ? SEP + f.lang : ""); }
+  function streamTags(c) {
+    var f = feedOf(c), out = [];
+    if (/^home\b/.test(f)) out.push("HOME"); else if (/^away\b/.test(f)) out.push("AWAY");
+    if (LANGS.hasOwnProperty(f)) out.push(LANGS[f]);
+    return out;
+  }
+  // The tags as outlined pills (Barlow Condensed), top right of a stream option; null when there are none.
+  function tagsEl(c) {
+    var t = streamTags(c);
+    if (!t.length) return null;
+    var box = el("span", "stags");
+    for (var i = 0; i < t.length; i++) box.appendChild(el("span", "stag", t[i]));
+    return box;
+  }
+  function feedInfo(c) {
+    var name = trim(c.provider), m = name.match(FEED_SUFFIX), tags = streamTags(c);
+    if (m) name = trim(name.slice(0, m.index));   // the suffix is in the tags now
+    return { name: name || c.provider, tags: tags, sub: tags.join(" ") };
+  }
+  // "HOME · Sportsnet West", "HOME FR · TVA Sports", "TSN": the guide detail and the player OSD.
+  function feedLine(c) { var f = feedInfo(c); return (f.sub ? f.sub + SEP : "") + f.name; }
   function openPicker(g) {
     var list = $("pk-list");
     setText($("pk-sub"), heroTitle(g));
@@ -883,10 +913,11 @@
     for (var i = 0; i < g.feeds.length; i++) (function (c, k) {
       var row = el("div", "pk-row f"), info = feedInfo(c), txt = el("div", "txt");
       row.setAttribute("data-key", "pk:" + c.id);
-      row.appendChild(avatar(c.provider));
+      row.appendChild(avatar(info.name));
       txt.appendChild(el("div", "name", info.name));
-      txt.appendChild(el("div", "sub", info.sub));
       row.appendChild(txt);
+      var tg = tagsEl(c);
+      if (tg) { row.appendChild(tg); addClass(row, "hastags"); }
       if (k === 0) { row.appendChild(el("span", "tag", "Recommended")); addClass(row, "tagged"); }
       row.onenter = function () { closePicker(); play(c); };
       row.onfocusin2 = function () {
@@ -955,9 +986,11 @@
   function guideRow(c, ps, n, from, x) {
     var row = el("div", "g-row");
     var label = el("div", "g-label");
-    label.appendChild(avatar(c.provider));
-    label.appendChild(el("div", "g", c.game));
-    label.appendChild(el("div", "p", feedLine(c)));
+    var info = feedInfo(c), tg = tagsEl(c);
+    label.appendChild(avatar(info.name));
+    label.appendChild(el("div", "g" + (tg ? " tagged" : ""), c.game));
+    label.appendChild(el("div", "p", info.name));
+    if (tg) label.appendChild(tg);
     row.appendChild(label);
     var line = el("div", "g-line"), now = Date.now();
     if (now >= from && now <= from + SPAN) { var nl = el("div", "nowline"); nl.style.left = x(now) + "px"; line.appendChild(nl); }
@@ -990,7 +1023,7 @@
   function detail(c, p) {
     setText($("g-title"), p ? p.t.split(SEP)[0] : c.game);
     var f = feedInfo(c), g = { title: c.game, away: c.away, home: c.home };
-    var m = f.role + SEP + f.name + (f.lang ? SEP + f.lang : "") + SEP + heroTitle(g);
+    var m = feedLine(c) + SEP + heroTitle(g);
     if (p) m += ", " + fmtTime(p.s) + " – " + fmtTime(p.e) + (p.soon || Date.now() < p.s ? SEP + "Starting soon" : "");
     var meta = $("g-meta");
     setText(meta, m);

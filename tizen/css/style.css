@@ -88,6 +88,17 @@ body.playing #ui { display: none; }
 #hero-btns { position: absolute; left: 56px; top: 470px; white-space: nowrap; }
 #hero-btns .btn { display: inline-block; vertical-align: top; width: 280px; margin-right: 24px; }
 #hero.back #hero-btns { visibility: hidden; }
+/* game description (team streaks, player notes): 3 lines max; the text moves up 120px to fit it */
+#hero-desc { display: none; position: absolute; left: 56px; top: 304px; width: 1300px; font-size: 28px; line-height: 1.4; max-height: 117px; overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+#hero.pv #hero-desc { display: -webkit-box; }
+#hero.pv #hero-eyebrow { top: 108px; }
+#hero.pv #hero-title { top: 164px; }
+#hero.pv #hero-meta { top: 252px; }
+#hero.pv.back #hero-desc { display: none; }
+#hero.pv.back #hero-eyebrow { top: 228px; }
+#hero.pv.back #hero-title { top: 284px; }
+#hero.pv.back #hero-meta { top: 372px; }
 
 /* home: rows of art cards */
 #rows { position: absolute; left: 0; top: 0; width: 1920px; -webkit-transition: -webkit-transform .25s; transition: transform .25s; }

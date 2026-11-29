@@ -10,7 +10,8 @@ data class Programme(val c: String, val s: Long, val e: Long, val t: String, val
 data class Guide(val now: Long, val programmes: List<Programme>)
 
 /** One matchup with all of its feeds. */
-data class Game(val title: String, val feeds: List<Channel>, val start: Long?, val end: Long?, val live: Boolean, val desc: String?) {
+data class Game(val title: String, val feeds: List<Channel>, val start: Long?, val end: Long?, val live: Boolean, val desc: String?,
+                val preview: Preview? = null) {
     val away get() = feeds.first().away
     val home get() = feeds.first().home
 }
@@ -18,7 +19,7 @@ data class Game(val title: String, val feeds: List<Channel>, val start: Long?, v
 object Games {
     private const val SEP = " · "
 
-    fun build(channels: List<Channel>, guide: Guide?): List<Game> {
+    fun build(channels: List<Channel>, guide: Guide?, previews: List<Preview> = emptyList()): List<Game> {
         val now = System.currentTimeMillis()
         val byGame = LinkedHashMap<String, MutableList<Channel>>()
         for (c in channels) byGame.getOrPut(c.game) { mutableListOf() }.add(c)
@@ -33,7 +34,9 @@ object Games {
         }
         return byGame.map { (title, feeds) ->
             val p = prog[title]
-            Game(title, sortFeeds(feeds), p?.s, p?.e, p == null || now >= p.s, p?.d)
+            val sorted = sortFeeds(feeds)
+            val pv = Previews.match(previews, sorted.first().away, sorted.first().home, p?.s, now)
+            Game(title, sorted, p?.s, p?.e, p == null || now >= p.s, p?.d, pv)
         }.sortedWith(compareBy<Game> { !it.live }.thenBy { it.start ?: 0L })
     }
 

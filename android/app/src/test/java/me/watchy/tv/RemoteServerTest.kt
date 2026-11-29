@@ -53,7 +53,9 @@ private class Ctl(
     private val badMac: Boolean = false,
     private val name: String? = "Test phone",
     private val id: String = "ctl_" + System.nanoTime(),
+    private val gate: CountDownLatch? = null,
 ) {
+    val hello = CountDownLatch(1)
     val frames = LinkedBlockingQueue<String>()     // verified, unsealed json texts from the receiver
     val ready = CountDownLatch(1)
     val closed = CompletableFuture<Pair<Int, String>>()
@@ -78,6 +80,8 @@ private class Ctl(
                         val auth = JSONObject().put("type", "auth").put("v", 1).put("device_id", id)
                             .put("key_id", keyId).put("nonce", nc).put("mac", mac)
                         if (name != null) auth.put("name", name)
+                        hello.countDown()
+                        gate?.await(WAIT, TimeUnit.SECONDS)
                         webSocket.send(auth.toString())
                     }
                     1 -> { step = 2; ready.countDown() }
@@ -109,8 +113,8 @@ class RemoteServerTest {
     private val sockets = CopyOnWriteArrayList<WebSocket>()
     private val blockers = CopyOnWriteArrayList<ServerSocket>()
 
-    private fun ctl(port: Int, path: String = "/remote", keyId: String = SKEY_ID, badMac: Boolean = false): Ctl =
-        Ctl(port, path, keyId, badMac).also { sockets.add(it.socket) }
+    private fun ctl(port: Int, path: String = "/remote", keyId: String = SKEY_ID, badMac: Boolean = false, gate: CountDownLatch? = null): Ctl =
+        Ctl(port, path, keyId, badMac, gate = gate).also { sockets.add(it.socket) }
 
     @After fun tearDown() {
         sockets.forEach { it.cancel() }
@@ -197,6 +201,30 @@ class RemoteServerTest {
         clock += 61_000
         val again = ctl(port)
         again.awaitReady()
+    }
+
+    @Test fun RS08_concurrentHandshakes_neverAdmitMoreThanFourControllers() {
+        val port = startServer()
+        val total = 8
+        val go = CountDownLatch(1)
+        val all = (1..total).map { ctl(port, gate = go) }
+        // every controller has received hello and is parked right before sending auth
+        all.forEach { assertTrue("hello not received", it.hello.await(WAIT, TimeUnit.SECONDS)) }
+        go.countDown()
+        var authed = 0
+        var refused = 0
+        all.forEach {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (System.nanoTime() < deadline && !it.ready.await(20, TimeUnit.MILLISECONDS) && !it.closed.isDone) { }
+            if (it.ready.count == 0L) authed++
+            else {
+                assertEquals(1013, it.closed.get(10, TimeUnit.SECONDS).first)
+                refused++
+            }
+        }
+        assertEquals(4, authed)
+        assertEquals(total - 4, refused)
+        assertEquals(4, server.connections().size)
     }
 
     @Test fun RS06_preferredPortTaken_picksAnotherFreePort() {

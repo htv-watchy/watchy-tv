@@ -148,6 +148,33 @@ class RemoteProtocolTest {
         assertEquals("replay", reason { rx.open(f1) })
     }
 
+    @Test fun RP09_handshake_paddedControllerMacIsAccepted() {
+        val hs = ReceiverHandshake(creds(), "Nr-pad")
+        val c = Controller()
+        val m1 = Base64.getUrlEncoder().encodeToString(hmac(KEY, "watchy-remote-v1|controller|Nr-pad|${c.nc}|$DEVICE"))
+        assertTrue(m1.endsWith("="))
+        val r = hs.onAuth(c.auth(hs.hello(), mac = m1))
+        assertTrue(r is HandshakeResult.Ok)
+    }
+
+    @Test fun RP10_frameCodec_acceptsPaddedMacButStillRejectsTamper() {
+        val session = ByteArray(32) { 9 }
+        val frame = FrameCodec(session).seal(JSONObject().put("type", "a"))
+        val dot = frame.indexOf('.')
+        val json = frame.substring(dot + 1)
+        val padded = Base64.getUrlEncoder().encodeToString(hmac(session, json)) + "." + json
+        assertTrue(padded.substring(0, padded.indexOf('.')).endsWith("="))
+        assertEquals(1, FrameCodec(session).open(padded).getInt("seq"))
+
+        val tampered = padded.substring(0, padded.indexOf('.')) + "." + json.replace("\"a\"", "\"z\"")
+        try {
+            FrameCodec(session).open(tampered)
+            fail("expected FrameException")
+        } catch (e: FrameException) {
+            assertEquals("bad_mac", e.reason)
+        }
+    }
+
     @Test fun RP06_commandParse_mapsEachType() {
         fun p(json: String) = RemoteCommand.parse(JSONObject(json))
         assertTrue(p("""{"id":"1","type":"get_state"}""") is RemoteCommand.GetState)

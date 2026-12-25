@@ -48,6 +48,10 @@ in the stylesheet, and app.js builds every screen itself, so both travel with th
 installed) and `watchy-tizen-ota.json`. It converts the WebP artwork to JPEG/PNG when Python Pillow is available,
 since Tizen 2.4 may not decode WebP.
 
+`icon.png` is 16:9 because Samsung TVs from 2016 on use 16:9 app tiles; keep the art inside
+the centre 360x360 so a square crop doesn't cut it,
+and reinstall after changing it (it isn't part of OTA updates).
+
 Developer-mode installs can disappear after a firmware update; just run `install.sh` again.
 
 ## Preview on a computer
